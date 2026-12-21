@@ -211,9 +211,55 @@ function api_a_game_delete(array $in): array {
     q('DELETE j FROM kal_jokers j JOIN kal_participants p ON p.id=j.participant_id WHERE p.game_id=?', [$g['id']]);
     foreach (['kal_rounds', 'kal_participants', 'kal_reactions'] as $t) q("DELETE FROM $t WHERE game_id=?", [$g['id']]);
     q('DELETE FROM kal_games WHERE id=?', [$g['id']]);
-    @unlink(ROOT . "/runtime/{$g['code']}.json"); @unlink(ROOT . "/runtime/{$g['code']}.lock");
+    @unlink(ROOT . "/runtime/{$g['code']}.json"); @unlink(ROOT . "/runtime/{$g['code']}.lock"); @unlink(ROOT . "/runtime/{$g['code']}.net");
     return ['ok' => true];
 }
+
+/** Pasiruošimo patikra: klausimai, failai, serveris. Greitį ir failų pasiekiamumą matuoja naršyklė. */
+function api_a_check(array $in): array {
+    $gid = int_in($in, 'game_id');
+    $g = $gid ? game_by_id($gid) : null;
+    $all = $g ? ($g['queue'] ? rows('SELECT * FROM kal_questions WHERE id IN (' . implode(',', $g['queue']) . ')') : [])
+        : rows('SELECT * FROM kal_questions WHERE quiz_id=? ORDER BY sort, id', [int_in($in, 'quiz_id')]);
+    $by = array_column($all, null, 'id');
+    $order = $g ? $g['queue'] : array_keys($by);
+    $issues = $files = $texts = []; $open = []; $scored = 0;
+    foreach ($order as $i => $id) {
+        $nr = $i + 1; $q = $by[$id] ?? null;
+        $add = function (string $level, string $msg) use (&$issues, $nr, $q) { $issues[] = ['level' => $level, 'nr' => $nr, 'msg' => $msg, 'text' => $q['text'] ?? '', 'q' => $q ? question_out($q) : null]; };
+        if (!$q) { $add('bad', 'Klausimas ištrintas. Žaidime jis bus praleistas.'); continue; }
+        $d = unjs($q['data']);
+        try { question_clean(['data' => $d] + $q); } catch (UserError $e) { $add('bad', $e->getMessage()); }
+        if (!in_array($q['type'], OPINION_TYPES, true) && $q['mult'] > 0) $scored++;
+        foreach (['image' => 'Nuotraukos', 'audio' => 'Garso'] as $k => $label) {
+            if ($q[$k] === '') continue;
+            $path = ROOT . '/uploads/' . basename($q[$k]); $size = is_file($path) ? (int)filesize($path) : 0;
+            if (!$size) { $add('bad', "$label failo serveryje nėra. Įkelk iš naujo."); continue; }
+            if ($k === 'image' && !@getimagesize($path)) $add('bad', 'Nuotraukos failas sugadintas. Įkelk iš naujo.');
+            if ($size > ($k === 'image' ? 4 : 12) * 1048576) $add('warn', "$label failas didelis (" . round($size / 1048576) . ' MB), ekranas jį krausis ilgiau.');
+            $files[] = ['nr' => $nr, 'file' => $q[$k]];
+        }
+        if (in_array($q['kind'], ['image', 'reveal'], true) && $q['image'] === '') $add('warn', 'Nuotraukos klausimas be nuotraukos.');
+        if ($q['kind'] === 'song' && $q['audio'] === '') $add('warn', 'Dainos klausimas be garso.');
+        $o = array_map(fn($x) => mb_strtolower(trim((string)$x)), array_merge($d['options'] ?? [], $d['items'] ?? []));
+        if (count($o) !== count(array_unique($o))) $add('bad', 'Du atsakymai vienodi.');
+        if ($q['type'] === 'open') $open[] = (int)$q['id'];
+        if ($q['type'] === 'whowrote' && (!$open || (!empty($d['source_id']) && !in_array((int)$d['source_id'], $open, true)))) $add('warn', 'Prieš „Kas tai parašė?“ turi eiti jo laisvo atsakymo klausimas, kitaip bus praleistas.');
+        $t = norm_text($q['text']) . '|' . $q['emoji'] . '|' . $q['image'] . '|' . $q['audio'] . '|' . $q['data'];
+        if (isset($texts[$t])) $add('warn', "Toks pat kaip {$texts[$t]} klausimas."); else $texts[$t] = $nr;
+    }
+    $server = [];
+    $probe = null; $name = 'check-' . bin2hex(random_bytes(4)) . '.json';
+    foreach (glob(ROOT . '/runtime/check-*.json') ?: [] as $old) if (filemtime($old) < time() - 60) @unlink($old);
+    if (@file_put_contents(ROOT . "/runtime/$name", '{"ok":1}') !== false) $probe = $name;
+    else $server[] = ['level' => 'warn', 'msg' => 'Aplankas „runtime“ neleidžia rašyti. Žaidimas veiks, bet serveriui bus sunkiau.'];
+    if (!is_writable(ROOT . '/uploads')) $server[] = ['level' => 'warn', 'msg' => 'Aplankas „uploads“ neleidžia rašyti, naujų failų įkelti nepavyks.'];
+    $lead = ($g ? $g['settings'] : settings_global())['lead_sec'];
+    if ($lead < 3) $server[] = ['level' => 'warn', 'msg' => "Atgalinis skaičiavimas tik $lead s. Nustatymuose rinkis bent 3–4 s."];
+    return ['total' => count($order), 'scored' => $scored, 'issues' => $issues, 'files' => $files, 'server' => $server, 'probe' => $probe];
+}
+/** Greičio matavimui: panašus darbas kaip telefono užklausos. */
+function api_a_ping(array $in): array { val('SELECT COUNT(*) FROM kal_games'); return ['ok' => true]; }
 
 /** Viskas, ko reikia vedėjo pultui, įskaitant teisingus atsakymus. */
 function api_a_live(array $in): array {
@@ -222,13 +268,14 @@ function api_a_live(array $in): array {
     $g = game_by_id($id);
     $st = base_state($g) + live_bits($g, PHP_INT_MAX);
     $st['id'] = $g['id']; $st['settings'] = $g['settings']; $st['next_mult'] = $g['next_mult']; $st['screen_key'] = $g['screen_key']; $st['quiz_id'] = $g['quiz_id'];
-    $now = now_ms();
-    $st['players'] = array_map(fn($p) => ['id' => $p['id'], 'name' => $p['name'], 'avatar' => $p['avatar'], 'team' => $p['team'], 'bot' => (bool)$p['is_bot'], 'kicked' => (bool)$p['kicked'], 'score' => $p['score'], 'rank' => $p['rank_now'], 'streak' => $p['streak'], 'bonus' => $p['bonus'], 'online' => $p['is_bot'] || $p['last_seen'] > $now - ACTIVE_MS], participants($g['id'], true));
+    $now = now_ms(); $net = net_read($g['code']);
+    $st['screen'] = isset($net['screen']) ? ['on' => $net['screen']['at'] > $now - 15000] + array_diff_key($net['screen'], ['at' => 0]) : null;
+    $st['players'] = array_map(fn($p) => ['id' => $p['id'], 'name' => $p['name'], 'avatar' => $p['avatar'], 'team' => $p['team'], 'bot' => (bool)$p['is_bot'], 'kicked' => (bool)$p['kicked'], 'score' => $p['score'], 'rank' => $p['rank_now'], 'streak' => $p['streak'], 'bonus' => $p['bonus'], 'net' => net_level($p, $net, $now)], participants($g['id'], true));
     $r = load_round($g['round_id']);
     if ($r) {
         $s = $r['snap'];
         $ans = rows('SELECT a.*, p.name, p.avatar FROM kal_answers a JOIN kal_participants p ON p.id=a.participant_id WHERE a.round_id=? AND a.received_at<=? ORDER BY a.elapsed_ms', [$r['id'], $now]);
-        $st['round'] = round_times($r) + ['closed' => (bool)$r['closed'], 'question_id' => $r['question_id'], 'text' => $s['text'], 'emoji' => $s['emoji'], 'image' => $s['image'], 'quote' => $s['quote'] ?? null, 'hint' => $s['hint'], 'hint_shown' => $s['hint_shown'], 'fact' => $s['fact'],
+        $st['round'] = round_times($r) + ['closed' => (bool)$r['closed'], 'question_id' => $r['question_id'], 'text' => $s['text'], 'emoji' => $s['emoji'], 'image' => $s['image'], 'audio' => $s['audio'], 'quote' => $s['quote'] ?? null, 'hint' => $s['hint'], 'hint_shown' => $s['hint_shown'], 'fact' => $s['fact'],
             'correct' => correct_text($s, $ans), 'correct_ids' => $s['correct'] ?? [], 'options' => $s['options'] ?? null, 'accept' => $s['accept'] ?? null, 'num' => $s['answer'] ?? null];
         $anon = $g['settings']['anonymous'] && !$s['scored'];
         $st['answers'] = array_map(fn($a) => ['id' => $a['id'], 'name' => $anon ? 'Anonimas' : $a['name'], 'avatar' => $anon ? '🎭' : $a['avatar'], 'text' => answer_text($s, json_decode($a['value'], true)), 'ms' => $a['elapsed_ms'], 'points' => $a['points'], 'ok' => (bool)$a['is_correct'], 'acc' => (float)$a['acc'], 'hidden' => (bool)$a['hidden']], $ans);
@@ -293,7 +340,7 @@ function api_a_do(array $in): array {
             case 'break': $g['overlay'] = ($g['overlay']['type'] ?? '') === 'break' ? [] : ['type' => 'break', 'text' => clean($v, 200) ?: 'Pertrauka! Metas mandarinams 🍊']; break;
             case 'overlay_off': $g['overlay'] = []; break;
             case 'fx':
-                if (!in_array($v, ['confetti', 'snowstorm', 'bells', 'drumroll', 'applause', 'santa', 'buzzer'], true)) fail('Nežinomas efektas.');
+                if (!in_array($v, ['confetti', 'snowstorm', 'bells', 'drumroll', 'applause', 'santa', 'buzzer', 'song'], true)) fail('Nežinomas efektas.');
                 $g['fx'] = ['id' => bin2hex(random_bytes(4)), 'kind' => $v, 'at' => now_ms()]; break;
             case 'kick': q('UPDATE kal_participants SET kicked=1-kicked WHERE id=? AND game_id=?', [$n, $g['id']]); recompute_game($g['id']); break;
             case 'bonus':

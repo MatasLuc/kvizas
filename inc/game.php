@@ -7,6 +7,9 @@ const GRACE_MS = 1500;
 const MAX_LAG_MS = 2500;
 /** Žaidėjas laikomas aktyviu, jei matytas per tiek laiko. */
 const ACTIVE_MS = 25000;
+/** Telefonas praneša apie save kas 8 s; ilgiau tylintis arba lėčiau atsakantis žymimas geltonai. */
+const QUIET_MS = 15000;
+const SLOW_MS = 800;
 const WAGER_MS = 15000;
 const OPINION_TYPES = ['poll', 'scale', 'mostlikely', 'cloud', 'open'];
 const OPTION_TYPES = ['single', 'multi', 'tf', 'poll', 'majority', 'mostlikely', 'whowrote'];
@@ -86,6 +89,35 @@ function publish(array $g): void {
         flock($lock, LOCK_UN);
         fclose($lock);
     } catch (Throwable $e) { error_log('publish: ' . $e->getMessage()); }
+}
+
+/**
+ * Ryšio kokybė ir ekrano pasiruošimas – laikini duomenys mažame faile, kad nereikėtų keisti bazės.
+ * Nepavykus įrašyti žaidimas veikia toliau, tik pultas rodo mažiau. $fn gauna ir pakeičia masyvą.
+ */
+function net_update(string $code, callable $fn): void {
+    $f = @fopen(ROOT . "/runtime/$code.net", 'c+');
+    if (!$f) return;
+    if (flock($f, LOCK_EX)) {
+        $d = unjs((string)stream_get_contents($f));
+        $fn($d);
+        ftruncate($f, 0); rewind($f); fwrite($f, js($d)); fflush($f);
+        flock($f, LOCK_UN);
+    }
+    fclose($f);
+}
+function net_read(string $code): array {
+    $f = @fopen(ROOT . "/runtime/$code.net", 'r');
+    if (!$f) return [];
+    flock($f, LOCK_SH); $d = unjs((string)stream_get_contents($f)); flock($f, LOCK_UN); fclose($f);
+    return $d;
+}
+/** Žaidėjo ryšys pultui: ok, slow (lėtas arba trūkinėja), off. */
+function net_level(array $p, array $net, int $now): string {
+    if ($p['is_bot']) return 'ok';
+    $ago = $now - $p['last_seen'];
+    if ($ago > ACTIVE_MS) return 'off';
+    return $ago > QUIET_MS || ($net['p'][$p['id']] ?? 0) > SLOW_MS ? 'slow' : 'ok';
 }
 
 /* ================= Klausimo paleidimas ================= */

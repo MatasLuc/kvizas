@@ -4,6 +4,70 @@ const params = new URLSearchParams(location.search);
 let CODE = (params.get('k') || '').toUpperCase(), KEY = params.get('s') || '';
 let S = null, L = { answered: [], active: 0 }, live = null, stage = '', sig = '', lastSec = -1, lastReact = -1, lastFx = null, started = false, slide = 0, slideAt = 0;
 const song = new Audio(); song.preload = 'auto';
+
+/* ---------- Failai iš anksto: visas nuotraukas ir dainas ekranas parsisiunčia dar laukiamajame ---------- */
+const Pre = {
+  got: new Map(), keep: [], list: [], bad: new Set(), size: 0, MAX: 400 * 1048576,
+  TYPES: { jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif', mp3: 'audio/mpeg', m4a: 'audio/mp4', aac: 'audio/aac', wav: 'audio/wav' },
+  url(f) { return this.got.get(f) || media(f); },
+  async run() {
+    for (;;) {
+      let wait = 10000;
+      try {
+        this.list = (await api('screen_media', { code: CODE, key: KEY })).files; this.ui();
+        const todo = [...new Map(this.list.filter(x => !this.got.has(x.file)).map(x => [x.file, x])).values()];
+        // Po du vienu metu, kad telefonams liktų interneto.
+        await Promise.all([0, 1].map(async () => { for (let x; (x = todo.shift());) await this.load(x); }));
+        if (this.bad.size) wait = 4000;
+      } catch { wait = 3000; }
+      await sleep(wait);
+    }
+  },
+  async load({ file, kind }) {
+    const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 120000);
+    try {
+      const r = await fetch(media(file), { signal: ctl.signal });
+      if (!r.ok) throw new Error(r.status);
+      const data = await r.arrayBuffer(); if (!data.byteLength) throw new Error('tuščias');
+      let url = '';
+      // Labai didelių rinkinių neperkrauname į atmintį – likusius naršyklė ims iš serverio.
+      if (this.size + data.byteLength <= this.MAX) { url = URL.createObjectURL(new Blob([data], { type: this.TYPES[file.split('.').pop()] || '' })); this.size += data.byteLength; }
+      if (kind === 'image') { const i = new Image(); i.src = url || media(file); await i.decode(); this.keep.push(i); }
+      this.got.set(file, url); this.bad.delete(file);
+    } catch { this.bad.add(file); }
+    finally { clearTimeout(t); this.ui(); }
+  },
+  stat() {
+    const f = [...new Set(this.list.map(x => x.file))];
+    return { n: f.filter(x => this.got.has(x)).length, total: f.length, bad: [...new Set(this.list.filter(x => this.bad.has(x.file)).map(x => x.q))], song: songState };
+  },
+  ui() {
+    const e = document.getElementById('ready'); if (!e) return;
+    const { n, total, bad } = this.stat(); e.hidden = !total;
+    e.textContent = n === total ? `✅ Paruošta ${n} iš ${total}` : `${bad.length ? '⚠️' : '⏳'} Paruošta ${n} iš ${total}`;
+  },
+};
+/* ---------- Dainos ---------- */
+let songFile = '', songState = '', songRun = 0;
+function songLoad(f, direct = false) { songFile = f; song.src = direct ? media(f) + '?r=' + Date.now() : Pre.url(f); song.load(); }
+/** Nepavykus bando dar kelis kartus tiesiai iš serverio. restart – groti nuo pradžių. */
+async function songPlay(f, restart = false) {
+  const run = ++songRun; songState = '';
+  for (let i = 0; i < 4 && run === songRun; i++) {
+    if (i || restart || songFile !== f || song.error) songLoad(f, i > 0);
+    song.volume = S.set.volume / 100;
+    try { await song.play(); if (run === songRun) songState = 'playing'; return; }
+    catch (e) {
+      if (run !== songRun) return;
+      if (e.name === 'NotAllowedError') { songState = 'blocked'; toast('Naršyklė neleidžia groti. Spustelėk ekraną.', true); document.addEventListener('click', () => { if (run === songRun) songPlay(f); }, { once: true }); return; }
+      await sleep(700);
+    }
+  }
+  if (run === songRun) { songState = 'error'; toast('Garso paleisti nepavyko', true); }
+}
+function songStop() { songRun++; songState = ''; if (!song.paused) song.pause(); }
+// Nutrūkus siuntimui viduryje dainos – paleidžia iš naujo.
+song.addEventListener('error', () => { if (songState === 'playing' && songFile) songPlay(songFile); });
 const wait = (icon, t, sub) => h('section.center', h('div.big', icon), h('h1', t), sub && h('p.sub', sub));
 
 async function boot() {
@@ -14,7 +78,7 @@ async function boot() {
     show(wait('🎄', window.KAL.title, e.message));
     return void setTimeout(boot, 4000);
   }
-  CODE = S.code;
+  CODE = S.code; Pre.run();
   show(h('section.center', h('div.big', '🎄'), h('h1.title', S.title), h('button.start', { onclick: begin }, 'Pradėti rodymą'), h('p.sub', 'Įjungs garsą ir visą ekraną')));
 }
 function loginView() {
@@ -37,9 +101,12 @@ function begin() {
 }
 /** Skaitiklis, reakcijos, efektai */
 async function poll() {
+  let sent = '', sentAt = 0;
   for (;;) {
     try {
-      const x = await api('screen_live', { code: CODE, key: KEY, after: lastReact }, 4000);
+      const ready = Pre.stat(), k = JSON.stringify(ready), tell = k !== sent || Date.now() - sentAt > 5000;
+      const x = await api('screen_live', { code: CODE, key: KEY, after: lastReact, ...(tell && { ready }) }, 4000);
+      if (tell) { sent = k; sentAt = Date.now(); }
       if (lastReact < 0) { lastReact = x.last_reaction; lastFx = x.fx?.id || null; }
       const had = L.answered.length;
       L = x;
@@ -84,22 +151,22 @@ function update() {
   draw(V[S.phase](changed));
   if (S.phase === 'lobby' && before && S.players.length > before) Sound.join();
   if (changed) enter(st, prev);
-  liveUi(); tickUi();
+  Pre.ui(); liveUi(); tickUi();
 }
 /** Garsai ir efektai pereinant į naują etapą */
 function enter(st, prev) {
   if (st === 'lobby') Sound.music(); else if (/^(podium3|awards|summary|finished)$/.test(st)) { if (st !== 'podium3') Sound.music(); } else Sound.stop();
   if (st === 'active') {
     if (prev !== 'paused') Sound.go();
-    if (S.round.audio) { const u = new URL(media(S.round.audio), location.href).href; if (song.src !== u) { song.src = u; } song.volume = S.set.volume / 100; song.play().catch(() => toast('Garso paleisti nepavyko', true)); }
-  } else if (!song.paused) song.pause();
+    if (S.round.audio) songPlay(S.round.audio);
+  } else songStop();
   if (st === 'over') Sound.gong();
   if (st === 'reveal') Sound.reveal();
   if (st === 'podium0') Sound.drumroll(1.5);
   if (st === 'podium1' || st === 'podium2') { Sound.drumroll(1.2); setTimeout(() => Sound.fanfare(), 1300); }
   if (st === 'podium3') { Sound.drumroll(2.6); setTimeout(() => { Sound.fanfare(); confetti(9000); Sound.applause(); }, 2700); }
   if (st === 'summary') { slide = 0; slideAt = Date.now(); }
-  if (st === 'countdown') { lastSec = -1; if (S.round.image) new Image().src = media(S.round.image); if (S.round.audio) { song.src = media(S.round.audio); song.load(); } }
+  if (st === 'countdown') { lastSec = -1; if (S.round.image) new Image().src = Pre.url(S.round.image); if (S.round.audio) songLoad(S.round.audio); }
 }
 
 const joinUrl = () => new URL(BASE, location.href).href + '?k=' + S.code;
@@ -115,7 +182,7 @@ function lobbyView() {
   return h('section.lobby', h('div.invite', qr(), h('p', 'Nuskaityk telefonu arba atidaryk'), h('b.url', (u.host + u.pathname).replace(/\/$/, '')), h('p', 'ir įrašyk kodą'), h('div.bigcode', S.code)),
     h('div.guests', h('h1.title', S.title), S.test && h('p.sub', 'Bandomasis žaidimas'),
       S.teams ? h('div.teamcols', S.teams.map((t, i) => h('div', h('h2', t), h('div.guestlist', S.players.filter(p => p.team === i).map(guest))))) : h('div.guestlist', { class: S.players.length > 24 ? 'small' : '' }, S.players.map(guest)),
-      h('p.chip.total', S.players.length ? `Žaidėjų: ${S.players.length}` : 'Laukiame pirmojo svečio…')));
+      h('p.chip.total', S.players.length ? `Žaidėjų: ${S.players.length}` : 'Laukiame pirmojo svečio…'), h('p.chip.total', { id: 'ready', hidden: true })));
 }
 const guest = p => h('div.guest', { id: 'g' + p.id }, h('span', p.avatar), p.name);
 function wagerView() { return h('section.center', h('div.big', '🎲'), h('h1', 'Statymų metas!'), h('p.sub', 'Telefone pasirink, kiek taškų statai už kitą klausimą'), candle(), h('p.sub', { id: 'wagered' })); }
@@ -134,7 +201,7 @@ function questionView() {
   const big = r.emoji || r.image || r.quote || r.audio;
   return h('section.play', head(r), h('div.mid', candle(),
     h('div.stagebox', r.emoji && h('div.emoji', { class: r.image ? 'sm' : '' }, r.emoji), r.quote && h('blockquote', r.quote), r.audio && h('div.eq', h('i'), h('i'), h('i'), h('i'), h('i')),
-      r.image && h('img.qimg', { src: media(r.image), alt: '', id: r.blur ? 'blurimg' : null, style: r.blur ? 'filter:blur(3rem)' : '' }), !big && !o && r.type !== 'pairs' && h('div.emoji', { number: '🔢', text: '✍️', cloud: '💭', open: '✍️', scale: '🌡️', mostlikely: '👀' }[r.type] || '📱'),
+      r.image && pic(r.image, { id: r.blur ? 'blurimg' : null, style: r.blur ? 'filter:blur(3rem)' : '' }, Pre.url(r.image), fit), !big && !o && r.type !== 'pairs' && h('div.emoji', { number: '🔢', text: '✍️', cloud: '💭', open: '✍️', scale: '🌡️', mostlikely: '👀' }[r.type] || '📱'),
       r.number && r.number.min != null && r.number.max != null && h('p.sub', `Nuo ${num(r.number.min)} iki ${num(r.number.max)} ${r.number.unit}`),
       r.type === 'scale' && h('p.sub', `1 – ${r.scale.min || 'visai ne'}   …   5 – ${r.scale.max || 'labai'}`), r.hint && h('p.hint', '💡 ' + r.hint), !o && h('p.sub', r.left ? '' : 'Atsakyk savo telefone')),
     h('div.counter', { hidden: !S.set.screen_counter }, h('b', { id: 'cnt' }, '0'), h('span', 'atsakė'))),
@@ -158,7 +225,7 @@ function resultBody(res, type) {
 function revealView() {
   const r = S.round, x = S.result;
   return h('section.play.reveal', head(r), x.voided && h('p.gold', '🚫 Klausimas anuliuotas – taškai neskaičiuojami'), r.quote && h('blockquote', r.quote),
-    h('div.rbody', r.image && h('img.qimg', { src: media(r.image), alt: '' }), h('div.rmain', resultBody(x, r.type))),
+    h('div.rbody', r.image && pic(r.image, {}, Pre.url(r.image), fit), h('div.rmain', resultBody(x, r.type))),
     h('div.rfoot', x.scored && !x.voided && h('p', `Teisingai: ${x.ok} iš ${x.n}`), x.fastest && h('p', `⚡ Greičiausiai: ${x.fastest.avatar} ${x.fastest.name} (${secs(x.fastest.elapsed_ms)})`), x.fact && h('p.fact', x.fact)));
 }
 const teamRow = () => S.team_board?.length ? h('div.teamrow', S.team_board.map((t, i) => h('div', { class: i ? '' : 'first' }, h('span', t.name), h('b', num(t.score))))) : null;
@@ -217,6 +284,7 @@ setInterval(tickUi, 100);
 /* ---------- Efektai ---------- */
 function effect(k) {
   ({ confetti: () => { confetti(5000); Sound.fanfare(); }, snowstorm: () => { Snow.storm(); Sound.noise(0, 4, 0.4, 500, 'lowpass'); }, bells: () => Sound.bells(), drumroll: () => Sound.drumroll(), applause: () => Sound.applause(), buzzer: () => Sound.buzzer(),
+    song: () => { if (S.round?.audio && !S.paused_at && /^(active|over|reveal)$/.test(stage)) { Sound.stop(); songPlay(S.round.audio, true); } },
     santa: () => { Sound.santa(); const e = h('div.sleigh', '🦌🦌🦌🛷🎅'); document.body.append(e); setTimeout(() => e.remove(), 7000); } })[k]?.();
 }
 let confUntil = 0;

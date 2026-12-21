@@ -107,7 +107,9 @@ function api_state(array $in): array {
 }
 function api_beat(array $in): array {
     $g = game_by_code($in['code'] ?? '');
-    q('UPDATE kal_participants SET last_seen=? WHERE id=?', [now_ms(), my_part($g)['id']]);
+    $id = my_part($g)['id'];
+    q('UPDATE kal_participants SET last_seen=? WHERE id=?', [now_ms(), $id]);
+    if (is_numeric($in['ms'] ?? null)) net_update($g['code'], function (array &$d) use ($id, $in) { $d['p'][$id] = max(0, min(9999, (int)$in['ms'])); });
     return ['v' => $g['version']];
 }
 function api_team(array $in): array {
@@ -184,7 +186,21 @@ function api_screen_state(array $in): array { return screen_state(screen_game($i
 function api_screen_live(array $in): array {
     $g = screen_game($in);
     if ($g['phase'] === 'question') { tick($g['id']); $g = game_by_id($g['id']); }
+    if (is_array($x = $in['ready'] ?? null)) net_update($g['code'], function (array &$d) use ($x) {
+        $int = fn($k) => max(0, min(9999, is_numeric($x[$k] ?? null) ? (int)$x[$k] : 0));
+        $d['screen'] = ['at' => now_ms(), 'n' => $int('n'), 'total' => $int('total'), 'bad' => array_map('intval', array_slice(array_filter((array)($x['bad'] ?? []), 'is_numeric'), 0, 50)), 'song' => in_array($x['song'] ?? '', ['playing', 'error', 'blocked'], true) ? $x['song'] : ''];
+    });
     return live_bits($g, (int)($in['after'] ?? -1));
+}
+
+/** Dar neparodytų klausimų failai – ekranas juos parsisiunčia iš anksto. */
+function api_screen_media(array $in): array {
+    $g = screen_game($in);
+    $ids = array_slice($g['queue'], max(0, $g['pos']));
+    $qs = $ids ? array_column(rows('SELECT id, image, audio FROM kal_questions WHERE id IN (' . implode(',', $ids) . ')'), null, 'id') : [];
+    $out = [];
+    foreach ($ids as $i) foreach (['image', 'audio'] as $k) if (($qs[$i][$k] ?? '') !== '') $out[] = ['q' => $i, 'kind' => $k, 'file' => $qs[$i][$k]];
+    return ['files' => $out];
 }
 
 /* ---------- Už žaidimo ribų ---------- */

@@ -37,6 +37,18 @@ const signed = n => (n > 0 ? '+' : '') + num(n);
 const plural = (n, a, b, c) => { const x = Math.abs(n) % 100, y = x % 10; return (x > 10 && x < 20) || y === 0 ? c : y === 1 ? a : b; };
 const pts = n => num(n) + ' ' + plural(n, 'taškas', 'taškai', 'taškų');
 const media = f => BASE + 'uploads/' + encodeURIComponent(f);
+/** Nuotrauka, kuri nepavykus pati bandoma krauti iš naujo; kol nepavyksta, vietoj jos rodomas užrašas. */
+function pic(file, attrs = {}, src = media(file), ready) {
+  let n = 0, note = null;
+  return h('img.qimg', { alt: '', ...attrs, src,
+    onload: e => { note?.remove(); note = null; e.target.hidden = false; ready?.(); },
+    onerror: e => {
+      const i = e.target; i.hidden = true;
+      if (!note && i.parentNode) i.after(note = h('p.sub.muted', '🖼️ Nuotrauka dar kraunama…'));
+      if (n++ < 12) setTimeout(() => { if (i.isConnected || n < 2) i.src = media(file) + '?r=' + Date.now(); }, Math.min(3000, 400 * n));
+      else if (note) note.textContent = '🖼️ Nuotraukos parodyti nepavyko';
+    } });
+}
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 class ApiError extends Error { constructor(m, status) { super(m); this.status = status; } }
@@ -89,13 +101,15 @@ setInterval(() => { if (!document.hidden) Clock.sample().catch(() => {}); }, 200
 /* ---------- Gyvas ryšys: tikrinama maža būsenos byla, pilna būsena imama tik pasikeitus ---------- */
 class Live {
   constructor(code, load, jitter = 0) {
-    Object.assign(this, { code, load, jitter, v: 0, due: null, fails: 0, php: false, busy: false, again: false, alive: true, tickAt: 0, seed: Math.random() * jitter });
+    Object.assign(this, { code, load, jitter, v: 0, due: null, fails: 0, php: false, busy: false, again: false, alive: true, tickAt: 0, rtt: [], seed: Math.random() * jitter });
     this.wake = () => { if (!document.hidden && this.alive) { Clock.reset(); this.refresh(); } };
     document.addEventListener('visibilitychange', this.wake);
     window.addEventListener('online', this.wake);
     this.refresh(); this.loop();
   }
   stop() { this.alive = false; document.removeEventListener('visibilitychange', this.wake); window.removeEventListener('online', this.wake); }
+  /** Tipinis (medianinis) pastarųjų patikrinimų laikas; nepavykęs skaičiuojamas kaip labai lėtas. */
+  get lag() { return [...this.rtt].sort((a, z) => a - z)[this.rtt.length >> 1] ?? null; }
   async pulse() {
     const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 5000);
     try {
@@ -107,14 +121,17 @@ class Live {
   }
   async loop() {
     while (this.alive) {
+      const t0 = performance.now(), seen = !document.hidden;
+      const mark = ms => { if (seen && !document.hidden) this.rtt = [...this.rtt.slice(-8), Math.round(ms)]; };
       try {
         const p = await this.pulse();
+        mark(performance.now() - t0);
         if (this.fails >= 2) { net(true); this.refresh(); }
         this.fails = 0; this.due = p.due;
         if (p.v > this.v) this.refresh();
         // Laikas baigėsi, o būsena dar sena – paprašome serverio pereiti toliau.
         else if (p.due && Clock.now() > p.due + this.seed && Date.now() - this.tickAt > 1200) { this.tickAt = Date.now(); api('tick', { code: this.code }).catch(() => {}); }
-      } catch { if (++this.fails === 2) net(false); }
+      } catch { mark(5000); if (++this.fails === 2) net(false); }
       await sleep(document.hidden ? 2500 : 650 + Math.random() * 100);
     }
   }

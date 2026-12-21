@@ -34,7 +34,8 @@ Claude tik siūlo: klausimai, pakeitimai, eilė ir nustatymai įrašomi tau patv
 1. **Admin → Žaidimas → Sukurti žaidimą.** Pultą laikyk telefone.
 2. Kompiuteryje atidaryk ekrano nuorodą iš pulto (arba `/ekranas/` prisijungęs kaip adminas) ir spausk „Pradėti rodymą“ – tai įjungia garsą ir visą ekraną.
 3. Svečiai nuskaito QR arba įrašo kodą.
-4. Spausk „Pradėti žaidimą“, toliau – „Toliau“.
+4. Spausk „🔍 Patikrinti“ ir palauk, kol laukiamajame bus „✅ Paruošta“ – ekranas nuotraukas ir dainas parsisiunčia iš anksto.
+5. Spausk „Pradėti žaidimą“, toliau – „Toliau“.
 
 Repeticijai pažymėk **Bandomasis žaidimas**: žais robotai, rezultatai nepateks į archyvą.
 

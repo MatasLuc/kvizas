@@ -115,7 +115,7 @@ function enter(code) {
     else if (e.status === 403 || e.status === 404) { leave(); ME.game = null; toast(e.message, true); home(); }
     else setTimeout(() => live?.refresh(), 1000);
   };
-  beat = setInterval(() => { if (!document.hidden) api('beat', { code }).catch(() => {}); }, 8000);
+  beat = setInterval(() => { if (!document.hidden) api('beat', { code, ms: live?.lag }).catch(e => { if (e.status === 401) live?.refresh(); }); }, 8000);
 }
 /** Kad telefono ekranas neužgestų žaidžiant. */
 let lock = null;
@@ -175,7 +175,7 @@ function questionView() {
   return h('section.q', timerBar(),
     r.text ? h('h2.qtext', r.emoji && h('div.emoji', r.emoji), r.text) : h('p.look', h('b', typeName(r)), r.type === 'mostlikely' ? '' : ' · klausimas ekrane ↗'),
     r.quote && h('blockquote', r.quote), r.hint && h('p.hint', '💡 ' + r.hint),
-    r.image && h('img.qimg', { src: media(r.image), alt: '', class: r.blur ? 'blur' : '', id: r.blur ? 'blurimg' : null }),
+    r.image && pic(r.image, { class: r.blur ? 'blur' : '', id: r.blur ? 'blurimg' : null }),
     r.mult > 1 && h('p.gold', `✨ Taškai ×${r.mult}`), done && h('p.ok-line', '✅ Išsiųsta. Dar gali pakeisti.'),
     inputFor(r), !done && jokerBar(r));
 }
