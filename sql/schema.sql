@@ -1,0 +1,181 @@
+-- Kalėdos #26 – duomenų bazės struktūra (MySQL 5.7+ / MariaDB 10.3+)
+-- Paprastai šį failą įvykdo install.php, bet galima importuoti ir per phpMyAdmin.
+
+CREATE TABLE IF NOT EXISTS kal_players (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  name VARCHAR(40) NOT NULL,
+  name_key VARCHAR(60) NOT NULL,
+  pin_enc VARCHAR(255) NOT NULL,
+  avatar VARCHAR(16) NOT NULL DEFAULT '🎅',
+  wish VARCHAR(300) NOT NULL DEFAULT '',
+  is_admin TINYINT NOT NULL DEFAULT 0,
+  is_blocked TINYINT NOT NULL DEFAULT 0,
+  created_at DATETIME NOT NULL,
+  last_login DATETIME NULL,
+  UNIQUE KEY uq_name (name_key)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+
+CREATE TABLE IF NOT EXISTS kal_sessions (
+  token_hash CHAR(64) NOT NULL PRIMARY KEY,
+  player_id INT UNSIGNED NOT NULL,
+  expires_at DATETIME NOT NULL,
+  KEY k_player (player_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+
+CREATE TABLE IF NOT EXISTS kal_attempts (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  kind VARCHAR(12) NOT NULL,
+  name_key VARCHAR(60) NOT NULL,
+  ip VARCHAR(45) NOT NULL,
+  at_ts INT UNSIGNED NOT NULL,
+  KEY k_look (kind, name_key, at_ts),
+  KEY k_ip (kind, ip, at_ts)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+
+CREATE TABLE IF NOT EXISTS kal_settings (
+  k VARCHAR(40) NOT NULL PRIMARY KEY,
+  v TEXT NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+
+CREATE TABLE IF NOT EXISTS kal_quizzes (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  title VARCHAR(120) NOT NULL,
+  created_at DATETIME NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+
+-- type – kaip atsakoma ir vertinama; kind – šablonas (pvz. „Atspėk dainą“);
+-- data – JSON: atsakymų variantai, teisingi atsakymai, ribos ir t. t.
+CREATE TABLE IF NOT EXISTS kal_questions (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  quiz_id INT UNSIGNED NOT NULL,
+  sort INT NOT NULL DEFAULT 0,
+  type VARCHAR(16) NOT NULL,
+  kind VARCHAR(16) NOT NULL DEFAULT '',
+  text VARCHAR(500) NOT NULL,
+  emoji VARCHAR(100) NOT NULL DEFAULT '',
+  image VARCHAR(120) NOT NULL DEFAULT '',
+  image_blur TINYINT NOT NULL DEFAULT 0,
+  audio VARCHAR(120) NOT NULL DEFAULT '',
+  time_sec SMALLINT UNSIGNED NULL,
+  mult TINYINT UNSIGNED NOT NULL DEFAULT 1,
+  wager TINYINT NOT NULL DEFAULT 0,
+  category VARCHAR(60) NOT NULL DEFAULT '',
+  hint VARCHAR(300) NOT NULL DEFAULT '',
+  fact VARCHAR(600) NOT NULL DEFAULT '',
+  data LONGTEXT NOT NULL,
+  KEY k_quiz (quiz_id, sort)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+
+CREATE TABLE IF NOT EXISTS kal_games (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  quiz_id INT UNSIGNED NOT NULL,
+  title VARCHAR(120) NOT NULL,
+  code CHAR(4) NOT NULL,
+  screen_key VARCHAR(40) NOT NULL,
+  is_test TINYINT NOT NULL DEFAULT 0,
+  phase VARCHAR(12) NOT NULL DEFAULT 'lobby',
+  version INT UNSIGNED NOT NULL DEFAULT 1,
+  queue TEXT NOT NULL,
+  pos INT NOT NULL DEFAULT -1,
+  round_id INT UNSIGNED NULL,
+  settings TEXT NOT NULL,
+  overlay TEXT NOT NULL,
+  fx TEXT NOT NULL,
+  next_mult TINYINT UNSIGNED NOT NULL DEFAULT 1,
+  podium_step TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  phase_ends BIGINT NULL,
+  paused_at BIGINT NULL,
+  created_at DATETIME NOT NULL,
+  finished_at DATETIME NULL,
+  UNIQUE KEY uq_code (code)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+
+CREATE TABLE IF NOT EXISTS kal_participants (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  game_id INT UNSIGNED NOT NULL,
+  player_id INT UNSIGNED NULL,
+  name VARCHAR(40) NOT NULL,
+  avatar VARCHAR(16) NOT NULL,
+  team TINYINT NULL,
+  is_bot TINYINT NOT NULL DEFAULT 0,
+  kicked TINYINT NOT NULL DEFAULT 0,
+  bonus INT NOT NULL DEFAULT 0,
+  score INT NOT NULL DEFAULT 0,
+  streak INT NOT NULL DEFAULT 0,
+  best_streak INT NOT NULL DEFAULT 0,
+  correct INT NOT NULL DEFAULT 0,
+  total_ms BIGINT NOT NULL DEFAULT 0,
+  rank_now INT NOT NULL DEFAULT 0,
+  rank_prev INT NOT NULL DEFAULT 0,
+  wager TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  reactions INT NOT NULL DEFAULT 0,
+  last_seen BIGINT NOT NULL DEFAULT 0,
+  UNIQUE KEY uq_gp (game_id, player_id),
+  KEY k_player (player_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+
+-- Vienas parodytas klausimas; snapshot – klausimo kopija žaidimo metu.
+CREATE TABLE IF NOT EXISTS kal_rounds (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  game_id INT UNSIGNED NOT NULL,
+  question_id INT UNSIGNED NOT NULL,
+  pos INT NOT NULL,
+  snapshot LONGTEXT NOT NULL,
+  starts_at BIGINT NOT NULL,
+  ends_at BIGINT NOT NULL,
+  duration_ms INT NOT NULL,
+  closed TINYINT NOT NULL DEFAULT 0,
+  voided TINYINT NOT NULL DEFAULT 0,
+  KEY k_game (game_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+
+CREATE TABLE IF NOT EXISTS kal_answers (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  round_id INT UNSIGNED NOT NULL,
+  participant_id INT UNSIGNED NOT NULL,
+  value TEXT NOT NULL,
+  elapsed_ms INT NOT NULL,
+  received_at BIGINT NOT NULL,
+  acc DECIMAL(5,4) NOT NULL DEFAULT 0,
+  is_correct TINYINT NOT NULL DEFAULT 0,
+  points INT NOT NULL DEFAULT 0,
+  extra VARCHAR(255) NOT NULL DEFAULT '',
+  hidden TINYINT NOT NULL DEFAULT 0,
+  UNIQUE KEY uq_rp (round_id, participant_id),
+  KEY k_part (participant_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+
+CREATE TABLE IF NOT EXISTS kal_jokers (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  participant_id INT UNSIGNED NOT NULL,
+  kind VARCHAR(8) NOT NULL,
+  round_id INT UNSIGNED NOT NULL,
+  data VARCHAR(100) NOT NULL DEFAULT '',
+  UNIQUE KEY uq_pk (participant_id, kind),
+  KEY k_round (round_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+
+CREATE TABLE IF NOT EXISTS kal_reactions (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  game_id INT UNSIGNED NOT NULL,
+  participant_id INT UNSIGNED NOT NULL,
+  emoji VARCHAR(16) NOT NULL,
+  at_ms BIGINT NOT NULL,
+  KEY k_game (game_id, id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+
+CREATE TABLE IF NOT EXISTS kal_suggestions (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  player_id INT UNSIGNED NOT NULL,
+  type VARCHAR(16) NOT NULL,
+  text VARCHAR(500) NOT NULL,
+  data TEXT NOT NULL,
+  status VARCHAR(10) NOT NULL DEFAULT 'new',
+  created_at DATETIME NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+
+CREATE TABLE IF NOT EXISTS kal_santa (
+  giver_id INT UNSIGNED NOT NULL PRIMARY KEY,
+  receiver_id INT UNSIGNED NOT NULL,
+  created_at DATETIME NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;

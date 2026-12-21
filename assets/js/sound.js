@@ -1,0 +1,66 @@
+'use strict';
+/* Garsai sintezuojami naršyklėje – jokių failų ir autorių teisių. Melodijos liaudiškos arba seniai laisvos. */
+const Sound = {
+  ctx: null, out: null, set: { sound: true, music: true, volume: 60 }, playing: null, timer: null,
+  unlock() {
+    if (!this.ctx) { this.ctx = new (window.AudioContext || window.webkitAudioContext)(); this.out = this.ctx.createGain(); this.out.connect(this.ctx.destination); }
+    this.ctx.resume(); this.apply(this.set);
+  },
+  apply(s) { this.set = { ...this.set, ...s }; if (this.out) this.out.gain.value = this.set.volume / 100 * 0.7; if (!this.set.music) this.stop(); },
+  tone(f, t = 0, len = 0.3, vol = 0.3, type = 'triangle', to = null, music = false) {
+    if (!this.ctx || !(music ? this.set.music : this.set.sound)) return;
+    const a = this.ctx.currentTime + t, o = this.ctx.createOscillator(), g = this.ctx.createGain();
+    o.type = type; o.frequency.setValueAtTime(f, a); if (to) o.frequency.exponentialRampToValueAtTime(to, a + len);
+    g.gain.setValueAtTime(0.0001, a); g.gain.linearRampToValueAtTime(vol, a + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, a + len);
+    o.connect(g).connect(this.out); o.start(a); o.stop(a + len + 0.05);
+  },
+  bell(f, t = 0, vol = 0.22, len = 1.1, music = false) { this.tone(f, t, len, vol, 'sine', null, music); this.tone(f * 2.76, t, len * 0.5, vol * 0.3, 'sine', null, music); this.tone(f * 5.4, t, len * 0.25, vol * 0.12, 'sine', null, music); },
+  noise(t = 0, len = 0.1, vol = 0.2, freq = 1000, type = 'bandpass') {
+    if (!this.ctx || !this.set.sound) return;
+    const a = this.ctx.currentTime + t, n = Math.ceil(this.ctx.sampleRate * len), b = this.ctx.createBuffer(1, n, this.ctx.sampleRate), d = b.getChannelData(0);
+    for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
+    const s = this.ctx.createBufferSource(), f = this.ctx.createBiquadFilter(), g = this.ctx.createGain();
+    s.buffer = b; f.type = type; f.frequency.value = freq; g.gain.value = vol; s.connect(f).connect(g).connect(this.out); s.start(a);
+  },
+  beep() { this.tone(660, 0, 0.12, 0.25); },
+  go() { [523, 659, 784, 1047].forEach((f, i) => this.bell(f, i * 0.07)); },
+  tick(hot) { this.noise(0, 0.03, hot ? 0.5 : 0.2, hot ? 2400 : 1600); if (hot) this.tone(880, 0, 0.07, 0.14, 'square'); },
+  gong() { this.tone(180, 0, 1.6, 0.4, 'sine', 120); this.bell(360, 0, 0.15, 1.6); },
+  reveal() { [523, 659, 784, 1047, 1319].forEach((f, i) => this.bell(f, i * 0.09, 0.2)); },
+  join() { this.bell(988, 0, 0.12, 0.5); this.bell(1319, 0.08, 0.12, 0.6); },
+  drumroll(len = 2.5) { for (let t = 0; t < len; t += 0.055) this.noise(t, 0.06, 0.15 + 0.35 * t / len, 220, 'lowpass'); this.noise(len, 0.9, 0.5, 6000, 'highpass'); },
+  fanfare() { [[523, 0], [523, 0.15], [523, 0.3], [698, 0.45], [880, 0.75], [784, 0.95], [880, 1.1], [1047, 1.25]].forEach(([f, t]) => { this.tone(f, t, 0.35, 0.22, 'sawtooth'); this.tone(f / 2, t, 0.35, 0.16); }); },
+  bells() { for (let i = 0; i < 16; i++) { this.noise(i * 0.15, 0.1, 0.25, 7500); this.bell(2093 + (i % 2) * 260, i * 0.15, 0.06, 0.3); } },
+  applause() { for (let i = 0; i < 170; i++) this.noise(Math.random() * 3.2, 0.03, 0.1 + Math.random() * 0.25, 900 + Math.random() * 1500); },
+  buzzer() { this.tone(140, 0, 0.9, 0.35, 'sawtooth', 110); this.tone(147, 0, 0.9, 0.3, 'square', 113); },
+  santa() { this.bells(); [220, 196, 175].forEach((f, i) => this.tone(f, 0.5 + i * 0.42, 0.34, 0.4, 'sawtooth', f * 0.75)); },
+  // [pustonis nuo do, trukmė ketvirčiais]
+  songs: [
+    { bpm: 180, n: '4 1,4 1,4 2,4 1,4 1,4 2,4 1,7 1,0 1.5,2 .5,4 4,5 1,5 1,5 1.5,5 .5,5 1,4 1,4 1,4 .5,4 .5,4 1,2 1,2 1,4 1,2 2,7 2,4 1,4 1,4 2,4 1,4 1,4 2,4 1,7 1,0 1.5,2 .5,4 4,5 1,5 1,5 1.5,5 .5,5 1,4 1,4 1,4 .5,4 .5,7 1,7 1,5 1,2 1,0 4' },
+    { bpm: 150, n: '-5 1,0 1,0 .5,2 .5,0 .5,-1 .5,-3 1,-3 1,-3 1,2 1,2 .5,4 .5,2 .5,0 .5,-1 1,-5 1,-5 1,4 1,4 .5,5 .5,4 .5,2 .5,0 1,-3 1,-5 .5,-5 .5,-3 1,2 1,-1 1,0 3' },
+    { bpm: 170, n: '7 1.5,5 .5,4 1,2 1,0 1,2 1,4 1,0 1,2 .5,4 .5,5 .5,2 .5,4 1.5,2 .5,0 1,-1 1,0 2,7 1.5,5 .5,4 1,2 1,0 1,2 1,4 1,0 1,2 .5,4 .5,5 .5,2 .5,4 1.5,2 .5,0 1,-1 1,0 2' },
+    { bpm: 96, n: '7 1.5,9 .5,7 1,4 3,7 1.5,9 .5,7 1,4 3,14 2,14 1,11 3,12 2,12 1,7 3,9 2,9 1,12 1.5,11 .5,9 1,7 1.5,9 .5,7 1,4 3,14 2,14 1,17 1.5,14 .5,11 1,12 3,16 3,12 1.5,7 .5,4 1,7 1.5,5 .5,2 1,0 4' },
+  ],
+  music(name = 'lobby') {
+    if (this.playing === name || !this.ctx || !this.set.music) return;
+    this.stop(); this.playing = name;
+    let k = Math.floor(Math.random() * this.songs.length);
+    const play = () => {
+      if (this.playing !== name) return;
+      const s = this.songs[k++ % this.songs.length], q = 60 / s.bpm; let t = 0.1;
+      for (const part of s.n.split(',')) {
+        const [p, d] = part.split(' ').map(Number), f = 523.25 * 2 ** (p / 12);
+        this.bell(f, t, 0.13, 0.9, true); this.tone(f / 2, t, d * q * 0.95, 0.05, 'triangle', null, true); t += d * q;
+      }
+      this.timer = setTimeout(play, (t + 1.5) * 1000);
+    };
+    play();
+  },
+  stop() {
+    if (!this.playing) return;
+    this.playing = null; clearTimeout(this.timer);
+    // Jau suplanuotas natas nutildome pakeisdami išėjimą.
+    const old = this.out; old.gain.setTargetAtTime(0, this.ctx.currentTime, 0.15); setTimeout(() => old.disconnect(), 900);
+    this.out = this.ctx.createGain(); this.out.gain.value = this.set.volume / 100 * 0.7; this.out.connect(this.ctx.destination);
+  },
+};

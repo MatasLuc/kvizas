@@ -1,0 +1,11 @@
+Options -Indexes
+AddDefaultCharset utf-8
+DirectoryIndex index.php
+<FilesMatch "^(config.*\.php|README\.md|\.gitignore)$">
+  <IfModule mod_authz_core.c>
+    Require all denied
+  </IfModule>
+</FilesMatch>
+<IfModule mod_alias.c>
+  RedirectMatch 404 /\.git
+</IfModule>

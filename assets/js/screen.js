@@ -1,0 +1,227 @@
+'use strict';
+/* Didysis ekranas (kompiuteris per HDMI) */
+const params = new URLSearchParams(location.search);
+let CODE = (params.get('k') || '').toUpperCase(), KEY = params.get('s') || '';
+let S = null, L = { answered: [], active: 0 }, live = null, stage = '', sig = '', lastSec = -1, lastReact = -1, lastFx = null, started = false, slide = 0, slideAt = 0;
+const song = new Audio(); song.preload = 'auto';
+const wait = (icon, t, sub) => h('section.center', h('div.big', icon), h('h1', t), sub && h('p.sub', sub));
+
+async function boot() {
+  Clock.sync();
+  try { S = await api('screen_state', { code: CODE, key: KEY }); }
+  catch (e) {
+    if (e.status === 401) return loginView();
+    show(wait('🎄', window.KAL.title, e.message));
+    return void setTimeout(boot, 4000);
+  }
+  CODE = S.code;
+  show(h('section.center', h('div.big', '🎄'), h('h1.title', S.title), h('button.start', { onclick: begin }, 'Pradėti rodymą'), h('p.sub', 'Įjungs garsą ir visą ekraną')));
+}
+function loginView() {
+  show(h('section.center', h('div.big', '🎄'), h('h1.title', window.KAL.title), h('form.login', { onsubmit: act(async e => { const f = new FormData(e.target); await api('login', { name: f.get('name'), pin: f.get('pin') }); boot(); }) },
+    h('p.sub', 'Prisijunk kaip administratorius'), h('input', { name: 'name', placeholder: 'Vardas', required: true, 'aria-label': 'Vardas' }), h('input', { name: 'pin', placeholder: 'PIN', inputmode: 'numeric', maxlength: 4, required: true, type: 'password', 'aria-label': 'PIN' }), h('button.start', 'Prisijungti'))));
+}
+let wl = null;
+async function wake() { try { if (!wl || wl.released) wl = await navigator.wakeLock?.request('screen'); } catch { /* nepalaikoma */ } }
+function begin() {
+  Sound.unlock();
+  // Safari leis groti tik tam elementui, kuris paleistas paspaudimu.
+  song.src = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA='; song.play().catch(() => {});
+  const d = document.documentElement; (d.requestFullscreen || d.webkitRequestFullscreen)?.call(d)?.catch?.(() => {});
+  wake(); document.addEventListener('visibilitychange', () => { if (!document.hidden) wake(); });
+  started = true;
+  live = new Live(CODE, () => api('screen_state', { code: CODE, key: KEY }));
+  live.onstate = s => { S = s; Sound.apply(s.set); s.set.snow ? Snow.start() : Snow.stop(); update(); };
+  live.onerror = e => { if (e.status === 401 || e.status === 404) location.reload(); else setTimeout(() => live.refresh(), 1000); };
+  poll();
+}
+/** Skaitiklis, reakcijos, efektai */
+async function poll() {
+  for (;;) {
+    try {
+      const x = await api('screen_live', { code: CODE, key: KEY, after: lastReact }, 4000);
+      if (lastReact < 0) { lastReact = x.last_reaction; lastFx = x.fx?.id || null; }
+      const had = L.answered.length;
+      L = x;
+      if (x.answered.length > had) Sound.bell(1568, 0, 0.05, 0.25);
+      for (const r of x.reactions) { lastReact = Math.max(lastReact, r.id); floatEmoji(r); }
+      if (x.fx && x.fx.id !== lastFx) { lastFx = x.fx.id; effect(x.fx.kind); }
+      liveUi();
+    } catch { /* ryšiu rūpinasi Live */ }
+    await sleep(700);
+  }
+}
+function floatEmoji(r) {
+  const e = h('div.float', { style: `left:${5 + Math.random() * 88}%;animation-duration:${3 + Math.random() * 2}s` }, r.emoji, h('small', r.name));
+  document.getElementById('react').append(e); setTimeout(() => e.remove(), 5000);
+}
+
+function stageNow() {
+  if (S.phase !== 'question') return S.phase + (S.phase === 'podium' ? S.podium_step : '');
+  if (S.paused_at) return 'paused';
+  const n = Clock.now(); return n < S.round.starts_at ? 'countdown' : n < S.round.ends_at ? 'active' : 'over';
+}
+function update() {
+  if (!S || !started) return;
+  overlay();
+  const st = stageNow(), { starts_at, ends_at, duration, ...round } = S.round || {};
+  const s2 = JSON.stringify([st, round, S.result, S.board, S.team_board, S.set, S.phase === 'lobby' || S.phase === 'question' ? S.players : 0, S.awards, S.pos, S.total, S.title, S.wagered, S.phase === 'summary' ? S.summary : 0]);
+  if (s2 === sig) return;
+  const changed = st !== stage, prev = stage;
+  const before = sig && S.phase === 'lobby' ? document.querySelectorAll('.guest').length : 0;
+  sig = s2; stage = st;
+  const V = { lobby: lobbyView, wager: wagerView, question: { countdown: countView, active: questionView, over: questionView, paused: () => wait('⏸️', 'Pauzė', 'Tuoj tęsime') }[st], reveal: revealView, board: boardView, podium: podiumView, awards: awardsView, summary: summaryView, finished: finishView };
+  show(V[S.phase](changed));
+  if (S.phase === 'lobby' && before && S.players.length > before) Sound.join();
+  if (changed) enter(st, prev);
+  liveUi(); tickUi();
+}
+/** Garsai ir efektai pereinant į naują etapą */
+function enter(st, prev) {
+  if (st === 'lobby') Sound.music(); else if (/^(podium3|awards|summary|finished)$/.test(st)) { if (st !== 'podium3') Sound.music(); } else Sound.stop();
+  if (st === 'active') {
+    if (prev !== 'paused') Sound.go();
+    if (S.round.audio) { const u = new URL(media(S.round.audio), location.href).href; if (song.src !== u) { song.src = u; } song.volume = S.set.volume / 100; song.play().catch(() => toast('Garso paleisti nepavyko', true)); }
+  } else if (!song.paused) song.pause();
+  if (st === 'over') Sound.gong();
+  if (st === 'reveal') Sound.reveal();
+  if (st === 'podium0') Sound.drumroll(1.5);
+  if (st === 'podium1' || st === 'podium2') { Sound.drumroll(1.2); setTimeout(() => Sound.fanfare(), 1300); }
+  if (st === 'podium3') { Sound.drumroll(2.6); setTimeout(() => { Sound.fanfare(); confetti(9000); Sound.applause(); }, 2700); }
+  if (st === 'summary') { slide = 0; slideAt = Date.now(); }
+  if (st === 'countdown') { lastSec = -1; if (S.round.image) new Image().src = media(S.round.image); if (S.round.audio) { song.src = media(S.round.audio); song.load(); } }
+}
+
+const joinUrl = () => new URL(BASE, location.href).href + '?k=' + S.code;
+function qr() {
+  const q = qrcode(0, 'M'); q.addData(joinUrl()); q.make();
+  const n = q.getModuleCount(); let d = '';
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (q.isDark(y, x)) d += `M${x} ${y}h1v1h-1z`;
+  const box = h('div.qr'); box.innerHTML = `<svg viewBox="-3 -3 ${n + 6} ${n + 6}" role="img" aria-label="QR kodas"><path d="${d}" fill="#0b1f2a" shape-rendering="crispEdges"/></svg>`;
+  return box;
+}
+function lobbyView() {
+  const u = new URL(BASE, location.href);
+  return h('section.lobby', h('div.invite', qr(), h('p', 'Nuskaityk telefonu arba atidaryk'), h('b.url', (u.host + u.pathname).replace(/\/$/, '')), h('p', 'ir įrašyk kodą'), h('div.bigcode', S.code)),
+    h('div.guests', h('h1.title', S.title), S.test && h('p.sub', 'Bandomasis žaidimas'),
+      S.teams ? h('div.teamcols', S.teams.map((t, i) => h('div', h('h2', t), h('div.guestlist', S.players.filter(p => p.team === i).map(guest))))) : h('div.guestlist', { class: S.players.length > 24 ? 'small' : '' }, S.players.map(guest)),
+      h('p.sub', S.players.length ? `Žaidėjų: ${S.players.length}` : 'Laukiame pirmojo svečio…')));
+}
+const guest = p => h('div.guest', { id: 'g' + p.id }, h('span', p.avatar), p.name);
+function wagerView() { return h('section.center', h('div.big', '🎲'), h('h1', 'Statymų metas!'), h('p.sub', 'Telefone pasirink, kiek taškų statai už kitą klausimą'), candle(), h('p.sub', { id: 'wagered' })); }
+function countView() {
+  const r = S.round;
+  return h('section.center', h('p.chip', `Klausimas ${S.pos + 1} iš ${S.total}`), h('h1.kind', typeName(r)), r.category && h('p.sub', r.category), h('div.count', { id: 'count' }), r.mult > 1 && h('p.gold', `✨ Auksinis klausimas: taškai ×${r.mult} ✨`), r.mult === 0 && h('p.sub', 'Be taškų – tik dėl smagumo'), !r.scored && h('p.sub', 'Jokių teisingų atsakymų – tik tavo nuomonė'));
+}
+/** Laikmatis – deganti žvakė */
+const candle = () => h('div.candle', h('div.wax', { id: 'wax' }, h('div.flame')), h('b', { id: 'left' }));
+
+function head(r) {
+  return h('div.qhead', h('div', h('p.chip', `${S.pos + 1} / ${S.total} · ${typeName(r)}`), r.mult > 1 && h('p.gold', `✨ ×${r.mult}`)), h('h1.question', { class: r.text.length > 110 ? 'long' : '' }, r.text));
+}
+function questionView() {
+  const r = S.round, o = r.options;
+  const big = r.emoji || r.image || r.quote || r.audio;
+  return h('section.play', head(r), h('div.mid', candle(),
+    h('div.stagebox', r.emoji && h('div.emoji', { class: r.image ? 'sm' : '' }, r.emoji), r.quote && h('blockquote', r.quote), r.audio && h('div.eq', h('i'), h('i'), h('i'), h('i'), h('i')),
+      r.image && h('img.qimg', { src: media(r.image), alt: '', id: r.blur ? 'blurimg' : null, style: r.blur ? 'filter:blur(3rem)' : '' }), !big && !o && r.type !== 'pairs' && h('div.emoji', { number: '🔢', text: '✍️', cloud: '💭', open: '✍️', scale: '🌡️', mostlikely: '👀' }[r.type] || '📱'),
+      r.number && r.number.min != null && r.number.max != null && h('p.sub', `Nuo ${num(r.number.min)} iki ${num(r.number.max)} ${r.number.unit}`),
+      r.type === 'scale' && h('p.sub', `1 – ${r.scale.min || 'visai ne'}   …   5 – ${r.scale.max || 'labai'}`), r.hint && h('p.hint', '💡 ' + r.hint), !o && h('p.sub', r.left ? '' : 'Atsakyk savo telefone')),
+    h('div.counter', { hidden: !S.set.screen_counter }, h('b', { id: 'cnt' }, '0'), h('span', 'atsakė'))),
+    r.left && h('div.pairs', h('div', r.left.map(x => h('div.opt.n', x.text))), h('div', r.right.map(x => h('div.opt.n', x.text)))),
+    o && h('div.opts', { class: o.length > 4 ? 'three' : '' }, o.map((x, i) => h('div', { class: `opt ${r.neutral ? 'n' : 'c' + i % 8}` }, x.avatar ? h('span.s', x.avatar) : !r.neutral && h('span.s', SYMBOLS[i % 8]), h('span', x.text)))),
+    S.set.screen_names && h('div.who', { id: 'who' }, S.players.map(p => h('span', { 'data-id': p.id, title: p.name }, p.avatar))));
+}
+function bars(res) {
+  const max = Math.max(1, ...res.options.map(o => o.count));
+  return h('div.bars', { class: res.options.length > 5 ? 'dense' : '' }, res.options.map(o => h('div.barrow', { class: !res.scored ? '' : o.ok ? 'ok' : 'no' }, h('span', o.ok && res.scored ? '✔ ' : '', o.avatar ? o.avatar + ' ' : '', o.text), h('div', h('i', { style: `--w:${100 * o.count / max}%` })), h('b', o.count))));
+}
+function resultBody(res, type) {
+  if (res.options) return res.options.length ? bars(res) : h('p.sub', 'Niekas neatsakė');
+  if (res.scale) { const max = Math.max(1, ...res.scale); return h('div', h('div.cols', res.scale.map((n, i) => h('div', h('b', n), h('i', { style: `--h:${100 * n / max}%` }), h('span', ['🥶', '🙁', '😐', '🙂', '🤩'][i], ' ', i + 1)))), h('p.avg', res.avg != null ? `Vidurkis ${String(res.avg).replace('.', ',')}` : 'Niekas neatsakė')); }
+  if (res.order) return h('ol.order', res.order.map(t => h('li', t)));
+  if (res.pairs) return h('div.order', res.pairs.map(p => h('li', h('b', p[0]), ' → ', p[1])));
+  if (type === 'cloud') { const m = Math.max(1, ...res.words.map(w => w.count)); return res.words.length ? h('div.cloud', res.words.map((w, i) => h('span', { class: 't' + i % 4, style: `font-size:${2 + 4.5 * w.count / m}rem` }, w.text))) : h('p.sub', 'Žodžiai dar tikrinami…'); }
+  if (type === 'open') return res.texts.length ? h('div.notes', { class: res.texts.length > 9 ? 'dense' : '' }, res.texts.map(t => h('div.note', t.text, t.name && h('small', t.avatar + ' ' + t.name)))) : h('p.sub', 'Atsakymai dar tikrinami…');
+  return h('div', h('p.answer', res.correct_text), res.closest?.length && h('div.closest', h('p.sub', 'Arčiausiai:'), res.closest.map(c => h('span.guest', h('span', c.avatar), `${c.name}: ${c.text}`))), res.words && h('div.words', res.words.slice(0, 14).map(w => h('span', { class: w.ok ? 'ok' : '' }, w.text + (w.count > 1 ? ` ×${w.count}` : '')))));
+}
+function revealView() {
+  const r = S.round, x = S.result;
+  return h('section.play.reveal', head(r), x.voided && h('p.gold', '🚫 Klausimas anuliuotas – taškai neskaičiuojami'), r.quote && h('blockquote', r.quote),
+    h('div.rbody', r.image && h('img.qimg', { src: media(r.image), alt: '' }), h('div.rmain', resultBody(x, r.type))),
+    h('div.rfoot', x.scored && !x.voided && h('p', `Teisingai: ${x.ok} iš ${x.n}`), x.fastest && h('p', `⚡ Greičiausiai: ${x.fastest.avatar} ${x.fastest.name} (${secs(x.fastest.elapsed_ms)})`), x.fact && h('p.fact', x.fact)));
+}
+const teamRow = () => S.team_board?.length ? h('div.teamrow', S.team_board.map((t, i) => h('div', { class: i ? '' : 'first' }, h('span', t.name), h('b', num(t.score))))) : null;
+function boardView() {
+  if (!S.board) return wait('🤫', 'Vietos paslėptos', 'Nugalėtojus sužinosime finale');
+  return h('section.board', h('h1', 'Lyderiai'), teamRow(), h('ol', S.board.map((p, i) => h('li', { style: `animation-delay:${(S.board.length - i) * 0.12}s` }, h('b.pos', p.rank), h('span.av', p.avatar), h('span.nm', p.name, p.streak >= 3 && h('em', ` 🔥${p.streak}`)), p.up > 0 && h('span.up', '▲' + p.up), p.up < 0 && h('span.down', '▼' + -p.up), h('b.sc', num(p.score))))));
+}
+function podiumView() {
+  const n = S.podium_step, col = i => { const p = S.board[i]; return h('div', { class: `step s${i + 1}` + (p && n >= 3 - i ? ' up' : '') + (n === 3 - i ? ' now' : '') }, p && n >= 3 - i ? [h('div.av', p.avatar), h('div.nm', p.name), h('div.sc', pts(p.score))] : h('div.av', '❔'), h('div.block', ['🥇', '🥈', '🥉'][i])); };
+  return h('section.center', h('h1.title', n === 3 ? 'Sveikiname!' : 'Ir nugalėtojai yra…'), h('div.podium', col(1), col(0), col(2)), n === 3 && teamRow());
+}
+function awardsView() { return h('section.center', h('h1', 'Ypatingi apdovanojimai'), S.awards.length ? h('div.awards', S.awards.map((a, i) => h('div', { style: `animation-delay:${i * 0.8}s` }, h('div.big', a.icon), h('h2', a.title), h('p.nm', a.avatar, ' ', a.name), h('p.sub', a.desc)))) : h('p.sub', 'Šįkart apdovanojimų nėra')); }
+function summaryView() {
+  const x = S.summary[slide % S.summary.length];
+  return h('section.play.reveal', h('div.qhead', h('div', h('p.chip', `Vakaro nuomonės · ${slide % S.summary.length + 1} / ${S.summary.length}`)), h('h1.question', x.text)), h('div.rbody', h('div.rmain', resultBody(x.res, x.type))));
+}
+function finishView() { return h('section.board', h('h1.title', 'Gražių Kalėdų! 🎄'), teamRow(), h('ol.two', S.board.map(p => h('li', h('b.pos', p.rank), h('span.av', p.avatar), h('span.nm', p.name), h('b.sc', num(p.score)))))); }
+
+function overlay() {
+  const o = document.getElementById('overlay'), x = S.overlay;
+  o.hidden = !x; if (!x) return;
+  o.className = x.type;
+  o.replaceChildren(...(x.type === 'break' ? [h('div.big', '☕'), h('h1', x.text), h('p.sub', 'Kodas prisijungti: ', h('b', S.code))] : [h('p', '📣 ', x.text)]));
+}
+function liveUi() {
+  if (!S) return;
+  const c = document.getElementById('cnt'); if (c) c.textContent = S.phase === 'question' ? `${L.answered.length}/${Math.max(L.active, L.answered.length)}` : '';
+  document.querySelectorAll('#who span').forEach(e => e.classList.toggle('in', L.answered.includes(+e.dataset.id)));
+  const w = document.getElementById('wagered'); if (w) w.textContent = `Rizikuoja: ${L.wagered ?? S.wagered ?? 0}`;
+}
+function tickUi() {
+  if (!S || !started) return;
+  if (stageNow() !== stage) return update();
+  if (stage === 'summary' && Date.now() - slideAt > 9000) { slide++; slideAt = Date.now(); show(summaryView()); }
+  const n = S.paused_at || Clock.now(), r = S.round;
+  let left = 0, dur = 1;
+  if (S.phase === 'wager') { left = S.phase_ends - n; dur = 15000; }
+  else if (S.phase === 'question') {
+    if (stage === 'countdown') {
+      const s = Math.max(1, Math.ceil((r.starts_at - n) / 1000)), c = document.getElementById('count');
+      if (c && s !== lastSec) { c.textContent = s; c.animate?.([{ transform: 'scale(1.6)', opacity: 0 }, { transform: 'scale(1)', opacity: 1 }], 300); if (s <= 3) Sound.beep(); }
+      lastSec = s; return;
+    }
+    left = r.ends_at - n; dur = r.duration;
+  } else return;
+  left = Math.max(0, left);
+  const s = Math.ceil(left / 1000), wax = document.getElementById('wax'), l = document.getElementById('left');
+  if (wax) { wax.style.height = `${8 + 92 * Math.min(1, left / dur)}%`; wax.parentNode.classList.toggle('low', s <= 5); wax.parentNode.classList.toggle('dead', left <= 0); }
+  if (l) l.textContent = s;
+  const b = document.getElementById('blurimg'); if (b) b.style.filter = `blur(${Math.max(0, 3 * (left / dur - 0.15) / 0.85)}rem)`;
+  if (s !== lastSec && s > 0 && stage !== 'paused' && !(r && r.audio)) Sound.tick(s <= 5);
+  lastSec = s;
+}
+setInterval(tickUi, 100);
+
+/* ---------- Efektai ---------- */
+function effect(k) {
+  ({ confetti: () => { confetti(5000); Sound.fanfare(); }, snowstorm: () => { Snow.storm(); Sound.noise(0, 4, 0.4, 500, 'lowpass'); }, bells: () => Sound.bells(), drumroll: () => Sound.drumroll(), applause: () => Sound.applause(), buzzer: () => Sound.buzzer(),
+    santa: () => { Sound.santa(); const e = h('div.sleigh', '🦌🦌🦌🛷🎅'); document.body.append(e); setTimeout(() => e.remove(), 7000); } })[k]?.();
+}
+let confUntil = 0;
+function confetti(ms) {
+  const c = document.getElementById('fx'), x = c.getContext('2d'), running = confUntil > performance.now();
+  confUntil = performance.now() + ms; if (running) return;
+  c.width = innerWidth; c.height = innerHeight;
+  let bits = [];
+  const col = ['#e0434f', '#ffd35c', '#2fa56d', '#fff', '#5bb8e8'];
+  const draw = t => {
+    if (t < confUntil && bits.length < 260) for (let i = 0; i < 5; i++) bits.push({ x: Math.random() * c.width, y: -20, vx: Math.random() * 4 - 2, vy: 3 + Math.random() * 5, r: Math.random() * 7, w: 6 + Math.random() * 10, c: col[Math.floor(Math.random() * 5)] });
+    x.clearRect(0, 0, c.width, c.height);
+    bits = bits.filter(b => { b.x += b.vx; b.y += b.vy; b.r += 0.12; x.save(); x.translate(b.x, b.y); x.rotate(b.r); x.fillStyle = b.c; x.fillRect(-b.w / 2, -b.w / 4, b.w, b.w / 2 * Math.abs(Math.cos(b.r * 2)) + 1); x.restore(); return b.y < c.height + 30; });
+    if (bits.length || t < confUntil) requestAnimationFrame(draw); else x.clearRect(0, 0, c.width, c.height);
+  };
+  requestAnimationFrame(draw);
+}
+boot();

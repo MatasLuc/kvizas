@@ -1,0 +1,9 @@
+<IfModule mod_headers.c>
+  Header set Cache-Control "no-store, no-cache, must-revalidate, max-age=0"
+</IfModule>
+<IfModule mod_expires.c>
+  ExpiresActive Off
+</IfModule>
+<FilesMatch "\.(php|phtml|phar)$">
+  Require all denied
+</FilesMatch>
