@@ -57,7 +57,7 @@ async function api(action, data = {}, timeout = 8000) {
   let res, body;
   try {
     const form = data instanceof FormData;
-    res = await fetch(BASE + 'api.php?a=' + action, { method: 'POST', credentials: 'same-origin', signal: ctl.signal, headers: form ? { 'X-Kal': '1' } : { 'X-Kal': '1', 'Content-Type': 'application/json' }, body: form ? data : JSON.stringify(data) });
+    res = await fetch(BASE + 'api.php?a=' + action, { method: 'POST', credentials: 'same-origin', keepalive: action === 'answer', signal: ctl.signal, headers: form ? { 'X-Kal': '1' } : { 'X-Kal': '1', 'Content-Type': 'application/json' }, body: form ? data : JSON.stringify(data) });
     body = await res.json();
   } catch { throw new ApiError('Nėra ryšio su serveriu. Bandyk dar kartą.', 0); }
   finally { clearTimeout(t); }
