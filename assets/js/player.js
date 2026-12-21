@@ -109,13 +109,19 @@ function enter(code) {
   leave(); wakeLock();
   show(h('p.loading', '🎄'));
   live = new Live(code, () => api('state', { code }), 500);
-  live.onstate = s => { S = s; Clock.at || Clock.sync(); update(); };
+  live.onstate = s => { S = s; Clock.at || Clock.sync(); update(); giftNote(s.gift); };
   live.onerror = e => {
     if (e.status === 401) location.reload();
     else if (e.status === 403 || e.status === 404) { leave(); ME.game = null; toast(e.message, true); home(); }
     else setTimeout(() => live?.refresh(), 1000);
   };
   beat = setInterval(() => { if (!document.hidden) api('beat', { code, ms: live?.lag }).catch(e => { if (e.status === 401) live?.refresh(); }); }, 8000);
+}
+/** Bonusas arba laimės rato pasirinkimas: parodoma vieną kartą, kai ratas ekrane sustoja. */
+let giftSeen = '';
+function giftNote(g) {
+  if (!g || g.id === giftSeen) return; giftSeen = g.id;
+  setTimeout(() => { toast(g.pts ? `🎁 ${g.title}: +${pts(g.pts)}` : '🎡 Ratas išrinko tave!'); navigator.vibrate?.([60, 60, 120]); }, Math.max(0, g.at - Clock.now()));
 }
 /** Kad telefono ekranas neužgestų žaidžiant. */
 let lock = null;
@@ -141,7 +147,7 @@ function update(force) {
   if (!force && s2 === sig) return;
   sig = s2; stage = st; document.body.classList.add('game');
   const views = { lobby: lobbyView, wager: wagerView, paused: () => wait('⏸️', 'Žaidimas pristabdytas', 'Tuoj tęsime.'), countdown: countView, active: questionView, over: overView, reveal: revealView, board: boardView, podium: podiumView, awards: cardPhase, summary: cardPhase, finished: cardPhase };
-  show(S.overlay && h('div.card.notice', S.overlay.type === 'break' ? '☕ ' : '📣 ', S.overlay.text), header(), views[st](), reactBar(st));
+  show(S.overlay && h('div.card.notice', S.overlay.type === 'break' ? (S.overlay.icon || '☕') + ' ' : '📣 ', S.overlay.who && h('b', S.overlay.who, ': '), S.overlay.text, S.overlay.ends && !['timer', 'task'].includes(S.overlay.kind) && h('p.muted', 'Tęsime apie ', new Date(S.overlay.ends - Clock.offset).toLocaleTimeString('lt-LT', { hour: '2-digit', minute: '2-digit' }))), header(), views[st](), reactBar(st));
   tickUi();
 }
 function header() {

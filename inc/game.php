@@ -687,6 +687,9 @@ function player_state(array $g, array $p): array {
     $st['set'] = ['timer' => $set['phone_timer'], 'reactions' => $set['reactions'], 'change' => $set['allow_change'], 'jokers' => $set['jokers'], 'team_pick' => $set['teams'] && $set['team_pick'] && $g['phase'] === 'lobby'];
     $st['me'] = ['id' => $p['id'], 'name' => $p['name'], 'avatar' => $p['avatar'], 'team' => $p['team'], 'kicked' => (bool)$p['kicked'],
         'score' => $podiumHidden ? null : $p['score'], 'streak' => $p['streak'], 'rank' => $showRank && $p['rank_now'] && !($p['rank_now'] === 1 && $p['score'] <= 0) ? $p['rank_now'] : null, 'of' => (int)val('SELECT COUNT(*) FROM kal_participants WHERE game_id=? AND kicked=0', [$g['id']]), 'wager' => $p['wager']];
+    // Ką tik gautas bonusas arba laimės rato pasirinkimas; ratas ekrane pirma turi sustoti.
+    $f = $g['fx'];
+    if (in_array($p['id'], $f['ids'] ?? [], true) && $f['at'] > now_ms() - 20000) $st['gift'] = ['id' => $f['id'], 'at' => $f['at'] + ($f['kind'] === 'wheel' ? 4500 : 800), 'pts' => $f['pts'], 'title' => $f['title']];
     $jk = rows('SELECT * FROM kal_jokers WHERE participant_id=?', [$p['id']]);
     $st['jokers'] = ['fifty' => true, 'x2' => true];
     foreach ($jk as $j) $st['jokers'][$j['kind']] = false;

@@ -34,6 +34,18 @@ const Sound = {
   applause() { for (let i = 0; i < 170; i++) this.noise(Math.random() * 3.2, 0.03, 0.1 + Math.random() * 0.25, 900 + Math.random() * 1500); },
   buzzer() { this.tone(140, 0, 0.9, 0.35, 'sawtooth', 110); this.tone(147, 0, 0.9, 0.3, 'square', 113); },
   santa() { this.bells(); [220, 196, 175].forEach((f, i) => this.tone(f, 0.5 + i * 0.42, 0.34, 0.4, 'sawtooth', f * 0.75)); },
+  tada() { [[392, 0, 0.14], [392, 0.16, 0.14], [523, 0.32, 0.9], [659, 0.32, 0.9], [784, 0.32, 0.9]].forEach(([f, t, l]) => this.tone(f, t, l, 0.2, 'sawtooth')); },
+  sad() { [[294, 0], [277, 0.4], [262, 0.8]].forEach(([f, t]) => this.tone(f, t, 0.36, 0.25, 'sawtooth')); for (let i = 0; i < 6; i++) this.tone(i % 2 ? 240 : 250, 1.2 + i * 0.16, 0.2, 0.25, 'sawtooth', i % 2 ? 230 : 236); },
+  crickets() { for (let k = 0; k < 6; k++) for (let i = 0; i < 4; i++) this.tone(4300 + (k % 2) * 250, k * 0.65 + i * 0.06, 0.045, 0.09, 'sine'); },
+  suspense() { for (let i = 0; i < 14; i++) { const t = i * (0.42 - i * 0.018); this.tone(i % 2 ? 87 : 82, t, 0.22, 0.45, 'sawtooth'); } this.tone(110, 0, 3.6, 0.12, 'triangle', 330); },
+  magic() { for (let i = 0; i < 14; i++) this.bell(1047 * 2 ** ([0, 2, 4, 7, 9][i % 5] / 12 + Math.floor(i / 5)), i * 0.06, 0.1, 0.7); },
+  boing() { this.tone(160, 0, 0.18, 0.4, 'sine', 620); this.tone(620, 0.18, 0.5, 0.35, 'sine', 180); },
+  whistle() { this.tone(900, 0, 0.35, 0.22, 'sine', 2100); this.tone(900, 0.5, 0.3, 0.22, 'sine', 1800); this.tone(1800, 0.8, 0.45, 0.22, 'sine', 750); },
+  cuckoo() { for (let i = 0; i < 3; i++) { this.tone(784, i * 1.1, 0.3, 0.3, 'sine'); this.tone(622, i * 1.1 + 0.38, 0.45, 0.3, 'sine'); } },
+  firework() { this.tone(400, 0, 0.25, 0.06, 'sine', 1400); this.noise(0.2, 0.7, 0.45, 300, 'lowpass'); this.noise(0.3, 0.6, 0.12, 5000, 'highpass'); },
+  splat() { this.noise(0, 0.14, 0.5, 700, 'lowpass'); }, shutter() { this.noise(0, 0.05, 0.6, 3500); this.noise(0.12, 0.08, 0.5, 2200); },
+  meow() { this.tone(520, 0.1, 0.25, 0.16, 'sawtooth', 880); this.tone(880, 0.34, 0.45, 0.16, 'sawtooth', 430); },
+  disco() { for (let i = 0; i < 28; i++) { const t = i * 0.26; if (i % 2 === 0) this.tone(130, t, 0.16, 0.5, 'sine', 45); else this.noise(t, 0.07, 0.25, 7000, 'highpass'); this.tone([110, 110, 131, 147][Math.floor(i / 4) % 4] * (i % 2 ? 2 : 1), t, 0.18, 0.16, 'square'); } },
   // [pustonis nuo do, trukmė ketvirčiais]
   songs: [
     { bpm: 180, n: '4 1,4 1,4 2,4 1,4 1,4 2,4 1,7 1,0 1.5,2 .5,4 4,5 1,5 1,5 1.5,5 .5,5 1,4 1,4 1,4 .5,4 .5,4 1,2 1,2 1,4 1,2 2,7 2,4 1,4 1,4 2,4 1,4 1,4 2,4 1,7 1,0 1.5,2 .5,4 4,5 1,5 1,5 1.5,5 .5,5 1,4 1,4 1,4 .5,4 .5,7 1,7 1,5 1,2 1,0 4' },

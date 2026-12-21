@@ -1,6 +1,7 @@
 <?php
 if (!defined('KAL')) { http_response_code(404); exit; }
 require_once __DIR__ . '/import.php';
+require_once __DIR__ . '/show.php';
 
 function int_in(array $in, string $k): int { return (int)(is_scalar($in[$k] ?? null) ? $in[$k] : 0); }
 
@@ -14,6 +15,7 @@ function api_a_init(array $in): array {
         'games' => rows("SELECT id, title, code, is_test, phase, created_at FROM kal_games WHERE phase<>'finished' ORDER BY id DESC"),
         'settings_def' => array_map(fn($s) => ['key' => $s[0], 'group' => $s[1], 'label' => $s[2], 'type' => $s[3], 'hint' => $s[5], 'opt' => $s[6] ?? null], settings_def()),
         'defaults' => settings_global(),
+        'show' => show_catalog(),
         'site' => ['title' => site_title(), 'allow_register' => setting_raw('allow_register', '1') === '1', 'allow_suggest' => setting_raw('allow_suggest', '1') === '1'],
         'ai' => setting_raw('ai_key') !== '',
         'suggestions' => (int)val("SELECT COUNT(*) FROM kal_suggestions WHERE status='new'"),
@@ -269,6 +271,7 @@ function api_a_live(array $in): array {
     $st = base_state($g) + live_bits($g, PHP_INT_MAX);
     $st['id'] = $g['id']; $st['settings'] = $g['settings']; $st['next_mult'] = $g['next_mult']; $st['screen_key'] = $g['screen_key']; $st['quiz_id'] = $g['quiz_id'];
     $now = now_ms(); $net = net_read($g['code']);
+    $st['gift'] = isset($net['gift']) ? ['title' => $net['gift']['title'], 'pts' => $net['gift']['pts'], 'n' => count($net['gift']['ids'])] : null;
     $st['screen'] = isset($net['screen']) ? ['on' => $net['screen']['at'] > $now - 15000] + array_diff_key($net['screen'], ['at' => 0]) : null;
     $st['players'] = array_map(fn($p) => ['id' => $p['id'], 'name' => $p['name'], 'avatar' => $p['avatar'], 'team' => $p['team'], 'bot' => (bool)$p['is_bot'], 'kicked' => (bool)$p['kicked'], 'score' => $p['score'], 'rank' => $p['rank_now'], 'streak' => $p['streak'], 'bonus' => $p['bonus'], 'net' => net_level($p, $net, $now)], participants($g['id'], true));
     $r = load_round($g['round_id']);
@@ -296,6 +299,10 @@ function api_a_do(array $in): array {
         $r = $g['round_id'] ? load_round($g['round_id']) : null;
         $inQ = $g['phase'] === 'question' && $r;
         $saveSnap = fn(array $s) => update('kal_rounds', ['snapshot' => js($s)], $r['id']);
+        // Einant toliau pertrauka baigiasi pati.
+        if (in_array($act, ['next', 'goto', 'skip', 'replay', 'board', 'podium', 'finish'], true) && is_break($g) && !($act === 'next' && isset($in['v']) && (int)$in['v'] !== $g['version'])) { if (!empty($g['overlay']['held'])) $g['paused_at'] = null; $g['overlay'] = []; }
+        $done = show_do($g, $r, $act, $v);
+        if ($done !== null) return $done;
         switch ($act) {
             case 'next':
                 if (isset($in['v']) && (int)$in['v'] !== $g['version']) return false;
@@ -317,11 +324,8 @@ function api_a_do(array $in): array {
                 $g['paused_at'] = now_ms(); break;
             case 'resume':
                 if (!$g['paused_at']) return false;
-                // Viena papildoma sekundė, kad visi telefonai spėtų pamatyti tęsinį.
-                $shift = now_ms() - $g['paused_at'] + 1000;
-                if ($inQ) q('UPDATE kal_rounds SET starts_at=starts_at+?, ends_at=ends_at+? WHERE id=?', [$shift, $shift, $r['id']]);
-                if ($g['phase_ends']) $g['phase_ends'] += $shift;
-                $g['paused_at'] = null; break;
+                if (is_break($g)) $g['overlay'] = [];
+                game_resume($g); break;
             case 'time':
                 if (!$inQ) fail('Laiką keisti galima tik klausimo metu.');
                 $ref = $g['paused_at'] ?? now_ms();
@@ -334,14 +338,10 @@ function api_a_do(array $in): array {
             case 'board': if ($inQ) fail('Pirma užbaik klausimą.'); $g['round_id'] = null; show_board($g); $g['phase_ends'] = null; break;
             case 'podium': goto_question_safe($g, $r); $g['phase'] = 'podium'; $g['podium_step'] = 0; $g['round_id'] = null; $g['phase_ends'] = null; $g['paused_at'] = null; break;
             case 'finish': goto_question_safe($g, $r); $g['phase'] = 'finished'; $g['round_id'] = null; $g['paused_at'] = null; $g['finished_at'] = now_dt(); break;
-            case 'next_mult': $g['next_mult'] = in_array($n, [1, 2, 3], true) ? $n : 1; break;
+            case 'next_mult': $g['next_mult'] = in_array($n, [1, 2, 3, 5], true) ? $n : 1; break;
             case 'settings': $g['settings'] = array_merge($g['settings'], settings_clean((array)$v)); if (!$g['settings']['auto_advance'] && in_array($g['phase'], ['reveal', 'board'], true)) $g['phase_ends'] = null; break;
-            case 'message': $t = clean($v, 200); $g['overlay'] = $t === '' ? [] : ['type' => 'message', 'text' => $t]; break;
-            case 'break': $g['overlay'] = ($g['overlay']['type'] ?? '') === 'break' ? [] : ['type' => 'break', 'text' => clean($v, 200) ?: 'Pertrauka! Metas mandarinams 🍊']; break;
-            case 'overlay_off': $g['overlay'] = []; break;
-            case 'fx':
-                if (!in_array($v, ['confetti', 'snowstorm', 'bells', 'drumroll', 'applause', 'santa', 'buzzer', 'song'], true)) fail('Nežinomas efektas.');
-                $g['fx'] = ['id' => bin2hex(random_bytes(4)), 'kind' => $v, 'at' => now_ms()]; break;
+            case 'message': $t = clean($v, 200); if (is_break($g)) { if ($t !== '') $g['overlay']['text'] = $t; break; } $g['overlay'] = $t === '' ? [] : ['type' => 'message', 'text' => $t]; break;
+            case 'overlay_off': if (is_break($g)) break_end($g); else $g['overlay'] = []; break;
             case 'kick': q('UPDATE kal_participants SET kicked=1-kicked WHERE id=? AND game_id=?', [$n, $g['id']]); recompute_game($g['id']); break;
             case 'bonus':
                 q('UPDATE kal_participants SET bonus=bonus+? WHERE id=? AND game_id=?', [max(-100000, min(100000, int_in($in, 'pts'))), $n, $g['id']]); recompute_game($g['id']); break;

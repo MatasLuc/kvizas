@@ -44,7 +44,8 @@ Repeticijai pažymėk **Bandomasis žaidimas**: žais robotai, rezultatai nepate
 | Vieta | Kas ten |
 |---|---|
 | `index.php`, `assets/js/player.js` | Žaidėjo telefonas |
-| `ekranas/`, `assets/js/screen.js`, `sound.js` | Didysis ekranas |
+| `ekranas/`, `assets/js/screen.js`, `screen-show.js`, `sound.js` | Didysis ekranas |
+| `inc/show.php` | Šou: efektų, pertraukų ir užduočių sąrašai, bonusai |
 | `admin/`, `assets/js/admin.js`, `admin-live.js` | Admin pultas |
 | `inc/ai.php`, `inc/api_ai.php`, `assets/js/admin-ai.js` | Claude pagalbininkas |
 | `inc/scene.php` | Žiemos kaimelis fone |

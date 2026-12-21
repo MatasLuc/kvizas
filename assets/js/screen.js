@@ -112,7 +112,7 @@ async function poll() {
       L = x;
       if (x.answered.length > had) Sound.bell(1568, 0, 0.05, 0.25);
       for (const r of x.reactions) { lastReact = Math.max(lastReact, r.id); floatEmoji(r); }
-      if (x.fx && x.fx.id !== lastFx) { lastFx = x.fx.id; effect(x.fx.kind); }
+      if (x.fx && x.fx.id !== lastFx) { lastFx = x.fx.id; effect(x.fx); }
       liveUi();
     } catch { /* ryšiu rūpinasi Live */ }
     await sleep(700);
@@ -143,7 +143,7 @@ function update() {
   overlay();
   const st = stageNow(), { starts_at, ends_at, duration, ...round } = S.round || {};
   const s2 = JSON.stringify([st, round, S.result, S.board, S.team_board, S.set, S.phase === 'lobby' || S.phase === 'question' ? S.players : 0, S.awards, S.pos, S.total, S.title, S.wagered, S.phase === 'summary' ? S.summary : 0]);
-  if (s2 === sig) return;
+  if (s2 === sig) return breakMusic();
   const changed = st !== stage, prev = stage;
   const before = sig && S.phase === 'lobby' ? document.querySelectorAll('.guest').length : 0;
   sig = s2; stage = st;
@@ -151,10 +151,12 @@ function update() {
   draw(V[S.phase](changed));
   if (S.phase === 'lobby' && before && S.players.length > before) Sound.join();
   if (changed) enter(st, prev);
+  breakMusic();
   Pre.ui(); liveUi(); tickUi();
 }
 /** Garsai ir efektai pereinant į naują etapą */
 function enter(st, prev) {
+  if (S.phase === 'question' || S.phase === 'wager') fxClear();
   if (st === 'lobby') Sound.music(); else if (/^(podium3|awards|summary|finished)$/.test(st)) { if (st !== 'podium3') Sound.music(); } else Sound.stop();
   if (st === 'active') {
     if (prev !== 'paused') Sound.go();
@@ -244,12 +246,6 @@ function summaryView() {
 }
 function finishView() { return h('section.board', h('h1.title', 'Gražių Kalėdų! 🎄'), teamRow(), h('ol.two', S.board.map(p => h('li', h('b.pos', p.rank), h('span.av', p.avatar), h('span.nm', p.name), h('b.sc', num(p.score)))))); }
 
-function overlay() {
-  const o = document.getElementById('overlay'), x = S.overlay;
-  o.hidden = !x; if (!x) return;
-  o.className = x.type;
-  o.replaceChildren(...(x.type === 'break' ? [h('div.big', '☕'), h('h1', x.text), h('p.sub', 'Kodas prisijungti: ', h('b', S.code))] : [h('p', '📣 ', x.text)]));
-}
 function liveUi() {
   if (!S) return;
   const c = document.getElementById('cnt'); if (c) c.textContent = S.phase === 'question' ? `${L.answered.length}/${Math.max(L.active, L.answered.length)}` : '';
@@ -281,25 +277,4 @@ function tickUi() {
 }
 setInterval(tickUi, 100);
 
-/* ---------- Efektai ---------- */
-function effect(k) {
-  ({ confetti: () => { confetti(5000); Sound.fanfare(); }, snowstorm: () => { Snow.storm(); Sound.noise(0, 4, 0.4, 500, 'lowpass'); }, bells: () => Sound.bells(), drumroll: () => Sound.drumroll(), applause: () => Sound.applause(), buzzer: () => Sound.buzzer(),
-    song: () => { if (S.round?.audio && !S.paused_at && /^(active|over|reveal)$/.test(stage)) { Sound.stop(); songPlay(S.round.audio, true); } },
-    santa: () => { Sound.santa(); const e = h('div.sleigh', '🦌🦌🦌🛷🎅'); document.body.append(e); setTimeout(() => e.remove(), 7000); } })[k]?.();
-}
-let confUntil = 0;
-function confetti(ms) {
-  const c = document.getElementById('fx'), x = c.getContext('2d'), running = confUntil > performance.now();
-  confUntil = performance.now() + ms; if (running) return;
-  c.width = innerWidth; c.height = innerHeight;
-  let bits = [];
-  const col = ['#e0434f', '#ffd35c', '#2fa56d', '#fff', '#5bb8e8'];
-  const draw = t => {
-    if (t < confUntil && bits.length < 260) for (let i = 0; i < 5; i++) bits.push({ x: Math.random() * c.width, y: -20, vx: Math.random() * 4 - 2, vy: 3 + Math.random() * 5, r: Math.random() * 7, w: 6 + Math.random() * 10, c: col[Math.floor(Math.random() * 5)] });
-    x.clearRect(0, 0, c.width, c.height);
-    bits = bits.filter(b => { b.x += b.vx; b.y += b.vy; b.r += 0.12; x.save(); x.translate(b.x, b.y); x.rotate(b.r); x.fillStyle = b.c; x.fillRect(-b.w / 2, -b.w / 4, b.w, b.w / 2 * Math.abs(Math.cos(b.r * 2)) + 1); x.restore(); return b.y < c.height + 30; });
-    if (bits.length || t < confUntil) requestAnimationFrame(draw); else x.clearRect(0, 0, c.width, c.height);
-  };
-  requestAnimationFrame(draw);
-}
 boot();
