@@ -15,6 +15,7 @@ function api_a_init(array $in): array {
         'settings_def' => array_map(fn($s) => ['key' => $s[0], 'group' => $s[1], 'label' => $s[2], 'type' => $s[3], 'hint' => $s[5], 'opt' => $s[6] ?? null], settings_def()),
         'defaults' => settings_global(),
         'site' => ['title' => site_title(), 'allow_register' => setting_raw('allow_register', '1') === '1', 'allow_suggest' => setting_raw('allow_suggest', '1') === '1'],
+        'ai' => setting_raw('ai_key') !== '',
         'suggestions' => (int)val("SELECT COUNT(*) FROM kal_suggestions WHERE status='new'"),
     ];
 }

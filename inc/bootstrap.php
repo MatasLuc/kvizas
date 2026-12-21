@@ -36,8 +36,10 @@ function db_connect(array $c): PDO {
         PDO::ATTR_TIMEOUT => 5,
     ]);
 }
-function db(): PDO {
+/** $fresh – prisijungti iš naujo: po ilgos užklausos kitur MySQL ryšį gali būti nutraukęs. */
+function db(bool $fresh = false): PDO {
     static $p = null;
+    if ($fresh) $p = null;
     return $p ??= db_connect(config());
 }
 function q(string $sql, array $args = []): PDOStatement {
@@ -147,7 +149,7 @@ function setting_save(string $k, string $v): void {
 function site_title(): string { return setting_raw('title', DEFAULT_TITLE); }
 
 /** Puslapių galva: pavadinimas, favicon, stiliai. */
-function page_head(string $base, string $sub, array $css): void {
+function page_head(string $base, string $sub, array $css, bool $themes = false): void {
     try { $title = site_title(); } catch (Throwable) { $title = DEFAULT_TITLE; }
     $t = htmlspecialchars($title);
     $full = $sub ? htmlspecialchars($sub) . ' · ' . $t : $t;
@@ -156,9 +158,11 @@ function page_head(string $base, string $sub, array $css): void {
     header('Referrer-Policy: same-origin');
     header('Cache-Control: no-cache');
     echo "<!doctype html>\n<html lang=\"lt\">\n<head>\n<meta charset=\"utf-8\">\n<title>$full</title>\n";
-    echo "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1, viewport-fit=cover\">\n<meta name=\"theme-color\" content=\"#0b1f2a\">\n<meta name=\"robots\" content=\"noindex\">\n";
+    echo "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1, viewport-fit=cover\">\n<meta name=\"theme-color\" content=\"#a9d3ea\">\n<meta name=\"robots\" content=\"noindex\">\n";
     echo "<meta name=\"apple-mobile-web-app-capable\" content=\"yes\">\n<meta name=\"apple-mobile-web-app-title\" content=\"$t\">\n";
     echo "<link rel=\"icon\" type=\"image/svg+xml\" href=\"{$base}assets/favicon.svg\">\n<link rel=\"icon\" type=\"image/png\" sizes=\"64x64\" href=\"{$base}assets/favicon.png\">\n<link rel=\"apple-touch-icon\" href=\"{$base}assets/icon-180.png\">\n";
+    // Pasirinkta tema pritaikoma dar prieš piešiant puslapį, kad jis nesumirgėtų.
+    if ($themes) echo "<script>try{if(localStorage.kal_theme==='dark'){document.documentElement.dataset.theme='dark';document.querySelector('[name=theme-color]').content='#0b1f2a'}}catch{}</script>\n";
     foreach ($css as $f) echo '<link rel="stylesheet" href="' . asset($base, "css/$f") . "\">\n";
     echo '<script>window.KAL=' . json_encode(['base' => $base, 'title' => $title], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) . "</script>\n</head>\n";
 }

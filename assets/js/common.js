@@ -141,10 +141,11 @@ const Snow = {
     const c = document.getElementById('snow');
     if (!c || this.on || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     this.on = true; c.hidden = false;
-    const x = c.getContext('2d');
+    const x = c.getContext('2d'), color = () => getComputedStyle(document.documentElement).getPropertyValue('--flake') || '#fff';
+    let fill = color(); addEventListener('kal-theme', () => { fill = color(); });
     const size = () => { c.width = innerWidth; c.height = innerHeight; };
     size(); addEventListener('resize', size);
-    const make = top => ({ x: Math.random() * c.width, y: top ? -10 : Math.random() * c.height, r: 0.8 + Math.random() * 2.4, s: 0.3 + Math.random() * 0.9, p: Math.random() * 7 });
+    const make = top => ({ x: Math.random() * c.width, y: top ? -10 : Math.random() * c.height, r: 0.8 + Math.random() * 2.4, big: Math.random() < 0.14 ? 6 + Math.random() * 6 : 0, s: 0.3 + Math.random() * 0.9, p: Math.random() * 7 });
     const base = Math.min(90, Math.round(innerWidth / 14));
     this.flakes = Array.from({ length: base }, () => make(false));
     let last = 0;
@@ -155,14 +156,19 @@ const Snow = {
       last = t;
       const storm = t < this.boost, want = storm ? base * 5 : base;
       if (this.flakes.length < want) this.flakes.push(make(true), make(true), make(true));
-      x.clearRect(0, 0, c.width, c.height); x.fillStyle = 'rgba(255,255,255,.7)'; x.beginPath();
+      x.clearRect(0, 0, c.width, c.height); x.globalAlpha = 0.75; x.fillStyle = x.strokeStyle = fill; x.lineWidth = 1.3; x.beginPath();
+      const stars = [];
       this.flakes = this.flakes.filter(f => {
         f.y += f.s * (storm ? 6 : 1.6); f.x += Math.sin(t / 1600 + f.p) * 0.5 + (storm ? 4 : 0);
         if (f.x > c.width + 5) f.x = -5;
         if (f.y > c.height + 5) { if (this.flakes.length > want) return false; Object.assign(f, make(true)); }
+        if (f.big) { stars.push(f); return true; }
         x.moveTo(f.x + f.r, f.y); x.arc(f.x, f.y, f.r, 0, 7); return true;
       });
-      x.fill();
+      x.fill(); x.beginPath();
+      // Kelios didesnės šešiakampės snaigės, lėtai besisukančios.
+      for (const f of stars) for (let i = 0; i < 3; i++) { const a = t / 3000 + f.p + i * Math.PI / 3, dx = Math.cos(a) * f.big, dy = Math.sin(a) * f.big; x.moveTo(f.x - dx, f.y - dy); x.lineTo(f.x + dx, f.y + dy); }
+      x.stroke();
     };
     requestAnimationFrame(draw);
   },

@@ -1,7 +1,7 @@
 'use strict';
 /* Admin pultas: klausimai, žaidėjai, nustatymai. Gyvas valdymas – admin-live.js */
 let A = null, tab = 'live', quizId = 0, QS = [];
-const TABS = [['live', '🎮', 'Žaidimas'], ['quiz', '❓', 'Klausimai'], ['players', '👥', 'Žaidėjai'], ['suggest', '💡', 'Pasiūlymai'], ['history', '📊', 'Istorija'], ['santa', '🎁', 'Slaptas Senelis'], ['settings', '⚙️', 'Nustatymai']];
+const TABS = [['live', '🎮', 'Žaidimas'], ['quiz', '❓', 'Klausimai'], ['ai', '🤖', 'DI'], ['players', '👥', 'Žaidėjai'], ['suggest', '💡', 'Pasiūlymai'], ['history', '📊', 'Istorija'], ['santa', '🎁', 'Slaptas Senelis'], ['settings', '⚙️', 'Nustatymai']];
 const b = (text, fn, cls = '', attrs = {}) => h('button.b', { type: 'button', class: cls, onclick: act(fn), ...attrs }, text);
 const field = (label, input, hint) => h('label.f', h('span', label), input, hint && h('small', hint));
 const input = (value, attrs = {}) => h('input', { ...attrs, value: value ?? '' });
@@ -34,6 +34,7 @@ function frame() {
   const body = h('div', { id: 'body' });
   show(h('header.top', h('b.brand', '🎄 ', A.site.title), h('nav', TABS.map(([k, i, t]) => h('button', { type: 'button', class: k === tab ? 'on' : '', onclick: act(async () => { await refreshInit(); go(k); }) }, h('span', i), t, k === 'suggest' && A.suggestions > 0 && h('em', A.suggestions)))), h('a.b', { href: BASE }, 'Žaisti ↗')),
     A.me.weak_pin && h('div.card.warn', '⚠️ Tavo PIN vis dar 1111 – jį lengva atspėti. ', b('Pakeisti PIN', () => pinModal({ id: A.me.id, name: 'tavo paskyrai' }))), body);
+  const on = document.querySelector('.top nav .on'); if (on) on.parentNode.scrollLeft = on.offsetLeft - on.parentNode.offsetLeft - 60;
   VIEWS[tab](body);
 }
 function go(k) { LiveCtl.stop(); tab = k; history.replaceState(null, '', '#' + k); frame(); }
@@ -70,8 +71,8 @@ async function quizView(el) {
       z && b('Pervadinti', () => nameModal('Pervadinti', z.title, async title => { await api('a_quiz_save', { id: z.id, title }); await reload(); })),
       z && b('Kopijuoti', async () => { quizId = (await api('a_quiz_copy', { id: z.id })).id; await reload(); }),
       z && b('Ištrinti', async () => { if (await ask(`Ištrinti kvizą „${z.title}“ su visais klausimais?`, 'Ištrinti')) { await api('a_quiz_delete', { id: z.id }); quizId = 0; await refreshInit(); quizId = A.quizzes[0]?.id || 0; await quizView(el); } }, 'ghost'))),
-    z ? h('div.row', b('+ Pridėti klausimą', () => pickType(q => editQ(q, reload)), 'primary'), b('Importuoti CSV', () => importModal(reload)), h('a.b', { href: `${BASE}api.php?a=a_export_questions&id=${quizId}` }, 'Eksportuoti CSV'), h('span.muted', `Klausimų: ${QS.length} · apie ${Math.ceil(QS.reduce((s, q) => s + (q.time_sec || A.defaults.time_default) + 25, 0) / 60)} min.`)) : h('p.muted', 'Sukurk pirmą kvizą.'),
-    list, z && !QS.length && h('p.card', 'Klausimų dar nėra. Pradėk nuo „Pridėti klausimą“.'));
+    z ? h('div.row', b('+ Pridėti klausimą', () => pickType(q => editQ(q, reload)), 'primary'), b('🤖 Su Claude', () => go('ai')), b('Importuoti CSV', () => importModal(reload)), h('a.b', { href: `${BASE}api.php?a=a_export_questions&id=${quizId}` }, 'Eksportuoti CSV'), h('span.muted', `Klausimų: ${QS.length} · apie ${Math.ceil(QS.reduce((s, q) => s + (q.time_sec || A.defaults.time_default) + 25, 0) / 60)} min.`)) : h('p.muted', 'Sukurk pirmą kvizą.'),
+    list, z && !QS.length ? h('p.card', 'Klausimų dar nėra. Įklijuok turimus klausimus Claude skiltyje arba spausk „Pridėti klausimą“.') : '');
 }
 function nameModal(title, val, save) {
   const i = input(val, { required: true, maxlength: 120, 'aria-label': 'Pavadinimas' });
@@ -133,7 +134,7 @@ function editQ(q0, done, extra = {}) {
   const media1 = h('details', { open: !!(q.image || q.audio || ['image', 'reveal', 'song'].includes(q.kind)) }, h('summary', 'Nuotrauka ir garsas'), file('image', 'image/*', 'Nuotrauka'), check('Nuotrauka pamažu ryškėja', q.image_blur, v => { q.image_blur = v; }), file('audio', '.mp3,.m4a,.aac,.wav,audio/*', 'Garso įrašas (gros kompiuteris)'));
   const more = h('details', { open: !!(q.time_sec || q.fact || q.hint || q.wager || q.mult !== 1) }, h('summary', 'Laikas, taškai, faktas'), h('div.grid', field('Laikas sekundėmis', input(q.time_sec, { inputmode: 'numeric', placeholder: A.defaults.time_default, ...bind('time_sec', Number) })), field('Taškai', select(q.mult, [[0, 'Be taškų'], [1, 'Įprasti'], [2, 'Dvigubi ✨'], [3, 'Trigubi ✨✨']], { onchange: e => { q.mult = +e.target.value; } })), field('Kategorija', input(q.category, { maxlength: 60, ...bind('category') }))),
     field('Užuomina (parodysi, kai norėsi)', input(q.hint, { maxlength: 300, ...bind('hint') })), field('Įdomus faktas po atsakymo', area(q.fact, { maxlength: 600, ...bind('fact') })), check('Prieš klausimą – statymas', q.wager, v => { q.wager = v; }, 'Tinka paskutiniam klausimui'));
-  const d = modal((q.id ? 'Redaguoti: ' : 'Naujas: ') + typeName(q), h('form.stackv', { onsubmit: act(async () => { await api('a_question_save', { ...q, quiz_id: q.quiz_id || quizId, ...extra }); d.close(); toast('Išsaugota'); await done(); }) }, box, media1, more, h('div.row.sticky', h('button.b.primary', 'Išsaugoti'), b('👁 Peržiūra', () => preview(q)))));
+  const d = modal((q.id ? 'Redaguoti: ' : 'Naujas: ') + typeName(q), h('form.stackv', { onsubmit: act(async () => { if (extra.save) await extra.save(q); else await api('a_question_save', { ...q, quiz_id: q.quiz_id || quizId, ...extra }); d.close(); toast('Išsaugota'); await done(); }) }, box, aiHelp(q, (n, note) => { d.close(); editQ(n, done, extra); toast(note || 'Pataisyta. Peržiūrėk ir išsaugok.'); }), media1, more, h('div.row.sticky', h('button.b.primary', 'Išsaugoti'), b('👁 Peržiūra', () => preview(q)))));
 }
 /** Nuotrauka sumažinama telefone / kompiuteryje, kad žaidime užsikrautų akimirksniu. */
 async function shrink(f) {
@@ -215,4 +216,4 @@ function settingsView(el) {
   el.replaceChildren(h('div.card', h('h2', 'Svetainė'), field('Pavadinimas', t, 'Rodomas visur: skirtuke, telefone, ekrane.'), b('Išsaugoti pavadinimą', async () => { await saveSite({ title: t.value }); await refreshInit(); frame(); }, 'primary'), check('Leisti kurti naujas paskyras', A.site.allow_register, v => saveSite({ allow_register: v })), check('Leisti žaidėjams siūlyti klausimus', A.site.allow_suggest, v => saveSite({ allow_suggest: v }))),
     h('h2', 'Numatytieji žaidimo nustatymai'), h('p.muted', 'Galioja naujiems žaidimams. Vykstančio žaidimo nustatymus keisk skiltyje „Žaidimas“.'), ...settingsForm(A.defaults, async (k, v) => { await saveSite({ defaults: { [k]: v } }); A.defaults[k] = v; }));
 }
-const VIEWS = { live: el => LiveCtl.view(el), quiz: quizView, players: playersView, suggest: suggestView, history: historyView, santa: santaView, settings: settingsView };
+const VIEWS = { ai: el => aiView(el), live: el => LiveCtl.view(el), quiz: quizView, players: playersView, suggest: suggestView, history: historyView, santa: santaView, settings: settingsView };

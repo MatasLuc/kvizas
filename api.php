@@ -23,6 +23,7 @@ try {
     if (!preg_match('/^[a-z_0-9]{2,40}$/D', $a)) fail('Nežinomas veiksmas.', 404);
     $isAdmin = str_starts_with($a, 'a_');
     require __DIR__ . ($isAdmin ? '/inc/api_admin.php' : '/inc/api_player.php');
+    if (str_starts_with($a, 'a_ai')) require __DIR__ . '/inc/api_ai.php';
     if ($a !== 'pulse' && !str_starts_with($a, 'a_export')) {
         // Savos antraštės svetimas puslapis nusiųsti negali – apsauga nuo CSRF.
         if ($_SERVER['REQUEST_METHOD'] !== 'POST' || ($_SERVER['HTTP_X_KAL'] ?? '') !== '1') fail('Netinkama užklausa.', 405);

@@ -51,6 +51,7 @@ function avatarPicker(cur, onpick) {
   return box;
 }
 function home() {
+  document.body.classList.remove('game');
   leave();
   const m = ME.me;
   const code = h('input.code', { name: 'code', maxlength: 4, required: true, autocomplete: 'off', autocapitalize: 'characters', placeholder: 'KODAS', 'aria-label': 'Žaidimo kodas' });
@@ -138,7 +139,7 @@ function update(force) {
   const { starts_at, ends_at, duration, ...round } = S.round || {};
   const s2 = JSON.stringify([st, S.phase, S.overlay, round, S.result, st === 'active' ? null : S.me, S.set, S.jokers, S.card, S.podium_step, S.pos, S.total, S.teams]);
   if (!force && s2 === sig) return;
-  sig = s2; stage = st;
+  sig = s2; stage = st; document.body.classList.add('game');
   const views = { lobby: lobbyView, wager: wagerView, paused: () => wait('⏸️', 'Žaidimas pristabdytas', 'Tuoj tęsime.'), countdown: countView, active: questionView, over: overView, reveal: revealView, board: boardView, podium: podiumView, awards: cardPhase, summary: cardPhase, finished: cardPhase };
   show(S.overlay && h('div.card.notice', S.overlay.type === 'break' ? '☕ ' : '📣 ', S.overlay.text), header(), views[st](), reactBar(st));
   tickUi();
@@ -315,4 +316,16 @@ function tickUi() {
   } else if (S.phase === 'wager' && bar) bar.style.transform = `scaleX(${Math.max(0, Math.min(1, (S.phase_ends - n) / 15000))})`;
 }
 setInterval(tickUi, 100);
+
+/* Tema: šviesi visiems, tamsią žaidėjas gali pasirinkti savo telefone */
+function themeBar() {
+  const now = document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
+  const pick = t => () => {
+    document.documentElement.dataset.theme = t; document.querySelector('[name=theme-color]').content = t === 'dark' ? '#0b1f2a' : '#a9d3ea';
+    try { localStorage.kal_theme = t; } catch { /* privatus langas – tema galios iki perkrovimo */ }
+    dispatchEvent(new Event('kal-theme')); themeBar();
+  };
+  document.getElementById('theme').replaceChildren(...[['light', '☀️ Šviesi'], ['dark', '🌙 Tamsi']].map(([t, n]) => h('button', { type: 'button', 'aria-pressed': String(t === now), onclick: pick(t) }, n)));
+}
+themeBar();
 boot();

@@ -69,7 +69,7 @@ function update() {
   if (s2 === sig) return;
   const changed = st !== stage, prev = stage;
   const before = sig && S.phase === 'lobby' ? document.querySelectorAll('.guest').length : 0;
-  sig = s2; stage = st;
+  sig = s2; stage = st; document.body.classList.toggle('busy-stage', ['active', 'over', 'reveal'].includes(st) || st.startsWith('podium'));
   const V = { lobby: lobbyView, wager: wagerView, question: { countdown: countView, active: questionView, over: questionView, paused: () => wait('⏸️', 'Pauzė', 'Tuoj tęsime') }[st], reveal: revealView, board: boardView, podium: podiumView, awards: awardsView, summary: summaryView, finished: finishView };
   show(V[S.phase](changed));
   if (S.phase === 'lobby' && before && S.players.length > before) Sound.join();
@@ -105,7 +105,7 @@ function lobbyView() {
   return h('section.lobby', h('div.invite', qr(), h('p', 'Nuskaityk telefonu arba atidaryk'), h('b.url', (u.host + u.pathname).replace(/\/$/, '')), h('p', 'ir įrašyk kodą'), h('div.bigcode', S.code)),
     h('div.guests', h('h1.title', S.title), S.test && h('p.sub', 'Bandomasis žaidimas'),
       S.teams ? h('div.teamcols', S.teams.map((t, i) => h('div', h('h2', t), h('div.guestlist', S.players.filter(p => p.team === i).map(guest))))) : h('div.guestlist', { class: S.players.length > 24 ? 'small' : '' }, S.players.map(guest)),
-      h('p.sub', S.players.length ? `Žaidėjų: ${S.players.length}` : 'Laukiame pirmojo svečio…')));
+      h('p.chip.total', S.players.length ? `Žaidėjų: ${S.players.length}` : 'Laukiame pirmojo svečio…')));
 }
 const guest = p => h('div.guest', { id: 'g' + p.id }, h('span', p.avatar), p.name);
 function wagerView() { return h('section.center', h('div.big', '🎲'), h('h1', 'Statymų metas!'), h('p.sub', 'Telefone pasirink, kiek taškų statai už kitą klausimą'), candle(), h('p.sub', { id: 'wagered' })); }

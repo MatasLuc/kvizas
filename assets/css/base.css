@@ -2,12 +2,17 @@
 @font-face{font-family:Nunito;src:url(../fonts/nunito-latin-ext-wght-normal.woff2) format('woff2');font-weight:200 1000;font-display:swap;unicode-range:U+0100-02FF,U+1E00-1EFF}
 @font-face{font-family:Berkshire;src:url(../fonts/berkshire-swash-latin-400-normal.woff2) format('woff2');font-display:swap;unicode-range:U+0000-00FF,U+2000-206F}
 @font-face{font-family:Berkshire;src:url(../fonts/berkshire-swash-latin-ext-400-normal.woff2) format('woff2');font-display:swap;unicode-range:U+0100-02FF,U+1E00-1EFF}
-:root{--night:#0b1f2a;--night2:#12303d;--panel:#173a48;--line:#2b5565;--snow:#f6f1e4;--mute:#a9c1c6;--gold:#ffd35c;--red:#c92f3c;--green:#1f8a55;--bad:#ff8d86;--ok:#6fe0a4;
---c0:#c92f3c;--c1:#1c7f4e;--c2:#b26a00;--c3:#2468b4;--c4:#7a45b8;--c5:#0d7f86;--c6:#b83278;--c7:#6d5a45}
+:root{--gold:#ffc93c;--red:#c92f3c;--green:#1f8a55;--c0:#c92f3c;--c1:#1c7f4e;--c2:#b26a00;--c3:#2468b4;--c4:#7a45b8;--c5:#0d7f86;--c6:#b83278;--c7:#6d5a45;--paper:#fffdf8;--ink:#143544}
+/* Šviesi žiemos diena – pagrindinė tema */
+:root,[data-theme=light]{color-scheme:light;--bg:#e4f1f8;--sky1:#a9d3ea;--sky2:#d6ebf5;--sky3:#f7fbfd;--text:#143544;--mute:#4a6876;--title:#b01e2b;--accent:#8a5200;--panel:#fff;--soft:#edf5f9;--field:#fff;--line:#bcd5e1;--btn:#d3e6ef;--btn-h:#bfd9e6;--off:#9db9c6;--ph:#66818d;--bad:#b3202c;--ok:#13703f;--warn:#fff0c4;--warn-l:#e0b23e;--on:#143544;--on-t:#fff;--shade:#4d7f9a2e;--fill:#8fd3d6;--go:#7ccfa3;--low:#f3a3a5;--flake:#7fb2cd;
+--orb:#fff6d6;--glow:#fff3c4;--cloud:#fff;--hill1:#cfe4ef;--hill2:#dfeef6;--hill3:#f1f8fc;--hill4:#fff;--far:#a9cbd9;--fir:#4f9079;--fir2:#2f7a5d;--cap:#fff;--wall:#e9b9a0;--wall2:#f3d9a8;--wall3:#d98f86;--roof:#fff;--wood:#8a6248;--pane:#ffd86b;--star:transparent}
+/* Tamsi naktis – pasirenkama telefone */
+[data-theme=dark]{color-scheme:dark;--bg:#0b1f2a;--sky1:#0b1f2a;--sky2:#123243;--sky3:#1f4d60;--text:#f6f1e4;--mute:#a9c1c6;--title:#ffd35c;--accent:#ffd35c;--panel:#173a48;--soft:#12303d;--field:#0b1f2a;--line:#2b5565;--btn:#24505f;--btn-h:#2c6072;--off:#40616c;--ph:#7d9aa2;--bad:#ff8d86;--ok:#6fe0a4;--warn:#5b4410;--warn-l:#a57c1e;--on:#f6f1e4;--on-t:#0b1f2a;--shade:#0000;--fill:#0d7f86;--go:#1f8a55;--low:#c92f3c;--flake:#fff;
+--orb:#fdf3cf;--glow:#ffe9a344;--cloud:#ffffff12;--hill1:#1a4152;--hill2:#1d4a5c;--hill3:#285a6d;--hill4:#37697b;--far:#173947;--fir:#1c4d49;--fir2:#143c3b;--cap:#a9c9d4;--wall:#5a3b3a;--wall2:#5d4a35;--wall3:#4d3340;--roof:#b9d3dc;--wood:#2f2320;--pane:#ffd35c;--star:#fff}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 html{-webkit-text-size-adjust:100%}
-body{margin:0;min-height:100vh;min-height:100dvh;background:var(--night) radial-gradient(120% 70% at 50% 0,#1a4454,transparent) no-repeat;color:var(--snow);font-family:Nunito,system-ui,sans-serif;font-weight:600;line-height:1.4}
+body{margin:0;min-height:100vh;min-height:100dvh;background:var(--bg);color:var(--text);font-family:Nunito,system-ui,sans-serif;font-weight:600;line-height:1.4}
 h1,h2,h3,p,ol,blockquote{margin:0}
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
@@ -16,9 +21,24 @@ button:disabled{cursor:default}
 #snow,#fx{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
 #snow{z-index:0}#fx{z-index:20}
 #net{position:fixed;z-index:50;top:0;left:0;right:0;padding:8px;text-align:center;background:var(--red);color:#fff;font-weight:800}
-.garland{position:fixed;z-index:1;top:0;left:0;right:0;height:18px;pointer-events:none;background:radial-gradient(circle at 20px 9px,var(--red) 5px,transparent 6px),radial-gradient(circle at 60px 9px,var(--gold) 5px,transparent 6px),radial-gradient(circle at 100px 9px,#2fa56d 5px,transparent 6px),radial-gradient(circle at 140px 9px,#5bb8e8 5px,transparent 6px);background-size:160px 18px;animation:lights 2s steps(2) infinite}
-@keyframes lights{50%{opacity:.55}}
-.toast{position:fixed;z-index:60;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);width:max-content;max-width:calc(100vw - 32px);padding:12px 18px;border-radius:12px;background:var(--snow);color:var(--night);font-weight:800;box-shadow:0 8px 30px #0008}
+.garland{position:fixed;z-index:3;top:-2px;left:0;right:0;height:40px;pointer-events:none;background:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 320 46'><path d='M0 3Q80 34 160 3Q240 34 320 3' fill='none' stroke='%232f7a5d' stroke-width='3'/><path d='M17 9h6v5h-6z' fill='%2366757d'/><path d='M15 14q-3 12 5 17q8-5 5-17z' fill='%23d8323f'/><path d='M97 16h6v5h-6z' fill='%2366757d'/><path d='M95 21q-3 12 5 17q8-5 5-17z' fill='%23ffc93c'/><path d='M177 9h6v5h-6z' fill='%2366757d'/><path d='M175 14q-3 12 5 17q8-5 5-17z' fill='%232fa56d'/><path d='M257 16h6v5h-6z' fill='%2366757d'/><path d='M255 21q-3 12 5 17q8-5 5-17z' fill='%233f9bd8'/></svg>") repeat-x 50% 0/auto 100%}
+.garland::after{content:'';position:absolute;inset:0;background:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 320 46'><path d='M57 16h6v5h-6z' fill='%2366757d'/><path d='M55 21q-3 12 5 17q8-5 5-17z' fill='%232fa56d'/><path d='M137 9h6v5h-6z' fill='%2366757d'/><path d='M135 14q-3 12 5 17q8-5 5-17z' fill='%233f9bd8'/><path d='M217 16h6v5h-6z' fill='%2366757d'/><path d='M215 21q-3 12 5 17q8-5 5-17z' fill='%23d8323f'/><path d='M297 9h6v5h-6z' fill='%2366757d'/><path d='M295 14q-3 12 5 17q8-5 5-17z' fill='%23ffc93c'/></svg>") repeat-x 50% 0/auto 100%;filter:brightness(1.35) drop-shadow(0 0 5px #fff8c8);animation:lights 3s ease-in-out infinite}
+@keyframes lights{50%{opacity:0}}
+/* Žiemos kaimelis */
+.scene{position:fixed;inset:0;z-index:0;overflow:hidden;pointer-events:none;background:linear-gradient(var(--sky1),var(--sky2) 45%,var(--sky3) 80%)}
+.scene svg{position:absolute;left:0;width:100%}.sky{top:0;height:60%}.land{bottom:0;height:44%;overflow:visible}
+.orb{fill:var(--orb)}#sun{color:var(--glow)}.glow{fill:url(#sun)}.cloud{fill:var(--cloud);animation:drift 50s ease-in-out infinite alternate}.c-b{animation-duration:70s;animation-direction:alternate-reverse}@keyframes drift{from{transform:translateX(-50px)}to{transform:translateX(70px)}}
+.deco{fill:none;stroke:var(--cloud);stroke-width:4;stroke-linecap:round;opacity:.75}.star{fill:var(--star);animation:twinkle 4s infinite}@keyframes twinkle{50%{opacity:.25}}
+.h1{fill:var(--hill1)}.h2{fill:var(--hill2)}.h3{fill:var(--hill3)}.h4{fill:var(--hill4)}
+.f1{fill:var(--fir)}.f2{fill:var(--fir2)}.cap,.man{fill:var(--cap)}.wood{fill:var(--wood)}.far .f1,.far .f2,.far .wood{fill:var(--far)}
+.wall{fill:var(--wall)}.wall2{fill:var(--wall2)}.wall3{fill:var(--wall3)}.roof{fill:var(--roof)}.star2{stroke:#c98f1a;stroke-width:4;fill:none}
+.pane{fill:var(--pane);animation:pane 9s infinite}@keyframes pane{45%,55%{fill-opacity:.62}}.bar{stroke:var(--wood);stroke-width:2.5;fill:none}.wreath{fill:none;stroke:#2f8a5a;stroke-width:5}
+.smoke{fill:var(--cap);opacity:.6;animation:smoke 7s ease-in-out infinite alternate}@keyframes smoke{to{transform:translate(8px,-6px)}}
+.wire{fill:none;stroke:#ffe9a3;stroke-width:3}.bulbs circle:nth-child(3n){fill:#ffc93c}.bulbs circle:nth-child(3n+1){fill:#d8323f}.bulbs circle:nth-child(3n+2){fill:#3f9bd8}.bulbs{animation:glowy 2.4s infinite}@keyframes glowy{50%{opacity:.6}}.topper{fill:#ffc93c;stroke:#e39a12;stroke-width:2}
+.g-a{fill:#c92f3c}.g-b{fill:#2468b4}.g-c{fill:#1c7f4e}.rib,.bow{fill:#ffe08a}
+.man{stroke:var(--line);stroke-width:2}.hat{fill:#33424a}.scarf{fill:#c92f3c}.nose{fill:#f0862d}.coal{fill:#33424a}.arm{stroke:var(--wood);stroke-width:4;stroke-linecap:round;fill:none}
+.post{fill:#45565f}.lamp{fill:var(--pane)}.halo{fill:var(--pane);opacity:.28;animation:glowy 5s infinite}.fence{stroke:var(--wood);stroke-width:9;stroke-linecap:round;fill:none;opacity:.8}.b-back{fill:#4b5d68}.b-red{fill:#dd4438}.b-eye{fill:#fff}
+.toast{position:fixed;z-index:60;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);width:max-content;max-width:calc(100vw - 32px);padding:12px 18px;border-radius:12px;background:var(--on);color:var(--on-t);font-weight:800;box-shadow:0 8px 30px #0005}
 .toast.bad{background:#ffe1dd;color:#7c1119}
 .loading{text-align:center;font-size:3rem;padding:20vh 0;animation:bob 1.4s ease-in-out infinite}
 @keyframes bob{50%{transform:translateY(-12px)}}
