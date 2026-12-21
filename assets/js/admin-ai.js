@@ -96,7 +96,8 @@ function aiSettings(el) {
 function aiBox() {
   const { box } = AI.ui;
   const t = area(AI.draft, { rows: 3, 'aria-label': 'Žinutė Claude', placeholder: 'Parašyk, ko reikia, arba įklijuok klausimus – kad ir kokie netvarkingi', oninput: e => { AI.draft = e.target.value; }, onkeydown: e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); box.querySelector('.send').click(); } },
-    onpaste: act(async e => { const f = [...(e.clipboardData?.files || [])]; if (f.length) { e.preventDefault(); await add(f); } }) });
+    // Tekstą įklijuoja pati naršyklė; čia tvarkomos tik nuotraukos ir failai (act() įprastą veiksmą atšaukia).
+    onpaste: e => { const d = e.clipboardData, f = [...(d?.files || [])]; if (f.length && !d.getData('text/plain')) act(() => add(f))(e); } });
   const add = async fs => {
     for (const f of fs) {
       if (f.type.startsWith('image/')) {
