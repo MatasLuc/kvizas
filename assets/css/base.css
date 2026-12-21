@@ -2,13 +2,16 @@
 @font-face{font-family:Nunito;src:url(../fonts/nunito-latin-ext-wght-normal.woff2) format('woff2');font-weight:200 1000;font-display:swap;unicode-range:U+0100-02FF,U+1E00-1EFF}
 @font-face{font-family:Berkshire;src:url(../fonts/berkshire-swash-latin-400-normal.woff2) format('woff2');font-display:swap;unicode-range:U+0000-00FF,U+2000-206F}
 @font-face{font-family:Berkshire;src:url(../fonts/berkshire-swash-latin-ext-400-normal.woff2) format('woff2');font-display:swap;unicode-range:U+0100-02FF,U+1E00-1EFF}
-:root{--gold:#ffc93c;--red:#c92f3c;--green:#1f8a55;--c0:#c92f3c;--c1:#1c7f4e;--c2:#b26a00;--c3:#2468b4;--c4:#7a45b8;--c5:#0d7f86;--c6:#b83278;--c7:#6d5a45;--paper:#fffdf8;--ink:#143544}
+:root{--gold:#ffc93c;--red:#c92f3c;--green:#1f8a55;--c0:#c92f3c;--c1:#2b7a1f;--c2:#a85f00;--c3:#2b55c9;--c4:#7a45b8;--c5:#00798c;--c6:#b83278;--c7:#6b4a33;--paper:#fffdf8;--ink:#143544}
 /* Šviesi žiemos diena – pagrindinė tema */
-:root,[data-theme=light]{color-scheme:light;--bg:#e4f1f8;--sky1:#a9d3ea;--sky2:#d6ebf5;--sky3:#f7fbfd;--text:#143544;--mute:#4a6876;--title:#b01e2b;--accent:#8a5200;--panel:#fff;--soft:#edf5f9;--field:#fff;--line:#bcd5e1;--btn:#d3e6ef;--btn-h:#bfd9e6;--off:#9db9c6;--ph:#66818d;--bad:#b3202c;--ok:#13703f;--warn:#fff0c4;--warn-l:#e0b23e;--on:#143544;--on-t:#fff;--shade:#4d7f9a2e;--fill:#8fd3d6;--go:#7ccfa3;--low:#f3a3a5;--flake:#7fb2cd;
+:root,[data-theme=light]{color-scheme:light;--bg:#e4f1f8;--sky1:#a9d3ea;--sky2:#d6ebf5;--sky3:#f7fbfd;--text:#143544;--mute:#4a6876;--title:#b01e2b;--accent:#8a5200;--panel:#fff;--soft:#edf5f9;--field:#fff;--line:#bcd5e1;--btn:#d3e6ef;--btn-h:#bfd9e6;--btn-l:#8fb6c8;--edge:#7fa9bd;--drop:#2f5f7a55;--halo:#fff;--off:#9db9c6;--ph:#66818d;--bad:#b3202c;--ok:#13703f;--warn:#fff0c4;--warn-l:#e0b23e;--on:#143544;--on-t:#fff;--shade:#4d7f9a2e;--fill:#8fd3d6;--go:#7ccfa3;--low:#f3a3a5;--flake:#7fb2cd;
 --orb:#fff6d6;--glow:#fff3c4;--cloud:#fff;--hill1:#cfe4ef;--hill2:#dfeef6;--hill3:#f1f8fc;--hill4:#fff;--far:#a9cbd9;--fir:#4f9079;--fir2:#2f7a5d;--cap:#fff;--wall:#e9b9a0;--wall2:#f3d9a8;--wall3:#d98f86;--roof:#fff;--wood:#8a6248;--pane:#ffd86b;--star:transparent}
 /* Tamsi naktis – pasirenkama telefone */
-[data-theme=dark]{color-scheme:dark;--bg:#0b1f2a;--sky1:#0b1f2a;--sky2:#123243;--sky3:#1f4d60;--text:#f6f1e4;--mute:#a9c1c6;--title:#ffd35c;--accent:#ffd35c;--panel:#173a48;--soft:#12303d;--field:#0b1f2a;--line:#2b5565;--btn:#24505f;--btn-h:#2c6072;--off:#40616c;--ph:#7d9aa2;--bad:#ff8d86;--ok:#6fe0a4;--warn:#5b4410;--warn-l:#a57c1e;--on:#f6f1e4;--on-t:#0b1f2a;--shade:#0000;--fill:#0d7f86;--go:#1f8a55;--low:#c92f3c;--flake:#fff;
+[data-theme=dark]{color-scheme:dark;--bg:#0b1f2a;--sky1:#0b1f2a;--sky2:#123243;--sky3:#1f4d60;--text:#f6f1e4;--mute:#a9c1c6;--title:#ffd35c;--accent:#ffd35c;--panel:#173a48;--soft:#12303d;--field:#0b1f2a;--line:#2b5565;--btn:#24505f;--btn-h:#2c6072;--btn-l:#4d8294;--edge:#4d8294;--drop:#0008;--halo:#0b1f2a;--off:#40616c;--ph:#7d9aa2;--bad:#ff8d86;--ok:#6fe0a4;--warn:#5b4410;--warn-l:#a57c1e;--on:#f6f1e4;--on-t:#0b1f2a;--shade:#0000;--fill:#0d7f86;--go:#1f8a55;--low:#c92f3c;--flake:#fff;
 --orb:#fdf3cf;--glow:#ffe9a344;--cloud:#ffffff12;--hill1:#1a4152;--hill2:#1d4a5c;--hill3:#285a6d;--hill4:#37697b;--far:#173947;--fir:#1c4d49;--fir2:#143c3b;--cap:#a9c9d4;--wall:#5a3b3a;--wall2:#5d4a35;--wall3:#4d3340;--roof:#b9d3dc;--wood:#2f2320;--pane:#ffd35c;--star:#fff}
+/* Taisyklė: tekstas ir mygtukai niekada neguli tiesiai ant kaimelio – tik ant vientiso lapo.
+   Lapo viduje --panel tampa --soft, kad kortelės skirtųsi nuo lapo. */
+.halo-t{text-shadow:2px 0 var(--halo),-2px 0 var(--halo),0 2px var(--halo),0 -2px var(--halo),1.5px 1.5px var(--halo),-1.5px 1.5px var(--halo),1.5px -1.5px var(--halo),-1.5px -1.5px var(--halo),0 0 14px var(--halo),0 0 14px var(--halo)}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 html{-webkit-text-size-adjust:100%}

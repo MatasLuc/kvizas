@@ -6,7 +6,7 @@ let draft = {};        // dar neišsiųstas atsakymas
 let sending = null, sig = '', stage = '', wantCode = '';
 
 const btn = (text, fn, cls = '') => h('button.btn', { type: 'button', class: cls, onclick: act(fn) }, text);
-const logo = sub => h('div.logo', h('span.logo-tree', '🎄'), h('h1', ME?.title || window.KAL.title), sub && h('p', sub));
+const logo = sub => h('div.logo', h('span.logo-tree', '🎄'), h('h1.halo-t', ME?.title || window.KAL.title), sub && h('p.halo-t', sub));
 const pinInput = (name = 'pin', extra = {}) => h('input.pin', { name, inputmode: 'numeric', pattern: '[0-9]{4}', maxlength: 4, minlength: 4, autocomplete: 'off', placeholder: '••••', required: true, ...extra });
 
 /* ================= Pradžia ir paskyra ================= */
@@ -60,7 +60,7 @@ function home() {
     ME.game && h('div.card', h('h2', 'Žaidimas vyksta'), btn('Grįžti į žaidimą', () => enter(ME.game), 'primary')),
     h('form.card', { onsubmit: act(() => join(code.value)) }, h('h2', `Labas, ${m.name}! ${m.avatar}`), h('label', 'Įrašyk kodą iš ekrano', code), h('button.btn.primary', 'Žaisti')),
     ME.santa && h('div.card', h('h2', '🎁 Slaptas Kalėdų Senelis'), santaCard()),
-    h('div.menu',
+    h('div.card.menu',
       ME.suggest && btn('💡 Pasiūlyti klausimą', suggestView), btn('🏆 Archyvas', archiveView), btn('🙂 Profilis', profileView),
       m.admin && h('a.btn', { href: BASE + 'admin/' }, '⚙️ Admin pultas'),
       btn('Atsijungti', async () => { await api('logout'); location.reload(); }, 'ghost')));
@@ -325,7 +325,7 @@ function themeBar() {
     try { localStorage.kal_theme = t; } catch { /* privatus langas – tema galios iki perkrovimo */ }
     dispatchEvent(new Event('kal-theme')); themeBar();
   };
-  document.getElementById('theme').replaceChildren(...[['light', '☀️ Šviesi'], ['dark', '🌙 Tamsi']].map(([t, n]) => h('button', { type: 'button', 'aria-pressed': String(t === now), onclick: pick(t) }, n)));
+  document.getElementById('theme').replaceChildren(h('div', [['light', '☀️ Šviesi'], ['dark', '🌙 Tamsi']].map(([t, n]) => h('button', { type: 'button', 'aria-pressed': String(t === now), onclick: pick(t) }, n))));
 }
 themeBar();
 boot();

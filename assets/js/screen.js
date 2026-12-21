@@ -51,8 +51,9 @@ async function poll() {
     await sleep(700);
   }
 }
+/** Reakcijos kyla tik pakraščiais, kad neuždengtų klausimo */
 function floatEmoji(r) {
-  const e = h('div.float', { style: `left:${5 + Math.random() * 88}%;animation-duration:${3 + Math.random() * 2}s` }, r.emoji, h('small', r.name));
+  const e = h('div.float', { style: `left:${Math.random() < .5 ? 5 : 95}%;animation-duration:${3 + Math.random() * 2}s` }, r.emoji, h('small', r.name));
   document.getElementById('react').append(e); setTimeout(() => e.remove(), 5000);
 }
 
@@ -61,6 +62,15 @@ function stageNow() {
   if (S.paused_at) return 'paused';
   const n = Clock.now(); return n < S.round.starts_at ? 'countdown' : n < S.round.ends_at ? 'active' : 'over';
 }
+/** Jei turinys netelpa į lapą, jį proporcingai sumažina, kad niekas nesikirstų ir neišlįstų. */
+function fit() {
+  const sec = document.querySelector('#app>section'); if (!sec) return;
+  const box = sec.querySelector('.guests') || sec, inner = sec.querySelectorAll('.stagebox,.rbody,.rmain');
+  const over = e => e.scrollHeight > e.clientHeight + 2 || e.scrollWidth > e.clientWidth + 2;
+  for (let z = 1; z >= 0.4; z -= 0.05) { box.style.zoom = z; if (!over(box) && ![...inner].some(over)) break; }
+}
+const draw = v => { show(v); fit(); };
+document.fonts?.ready.then(fit);
 function update() {
   if (!S || !started) return;
   overlay();
@@ -69,9 +79,9 @@ function update() {
   if (s2 === sig) return;
   const changed = st !== stage, prev = stage;
   const before = sig && S.phase === 'lobby' ? document.querySelectorAll('.guest').length : 0;
-  sig = s2; stage = st; document.body.classList.toggle('busy-stage', ['active', 'over', 'reveal'].includes(st) || st.startsWith('podium'));
+  sig = s2; stage = st;
   const V = { lobby: lobbyView, wager: wagerView, question: { countdown: countView, active: questionView, over: questionView, paused: () => wait('⏸️', 'Pauzė', 'Tuoj tęsime') }[st], reveal: revealView, board: boardView, podium: podiumView, awards: awardsView, summary: summaryView, finished: finishView };
-  show(V[S.phase](changed));
+  draw(V[S.phase](changed));
   if (S.phase === 'lobby' && before && S.players.length > before) Sound.join();
   if (changed) enter(st, prev);
   liveUi(); tickUi();
@@ -182,7 +192,7 @@ function liveUi() {
 function tickUi() {
   if (!S || !started) return;
   if (stageNow() !== stage) return update();
-  if (stage === 'summary' && Date.now() - slideAt > 9000) { slide++; slideAt = Date.now(); show(summaryView()); }
+  if (stage === 'summary' && Date.now() - slideAt > 9000) { slide++; slideAt = Date.now(); draw(summaryView()); }
   const n = S.paused_at || Clock.now(), r = S.round;
   let left = 0, dur = 1;
   if (S.phase === 'wager') { left = S.phase_ends - n; dur = 15000; }
