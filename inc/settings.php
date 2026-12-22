@@ -28,7 +28,7 @@ function settings_def(): array {
         ['snow', 'Ekranas', 'Sniegas', 'bool', true, ''],
 
         ['sound', 'Garsas', 'Garso efektai', 'bool', true, ''],
-        ['music', 'Garsas', 'Kalėdinė muzika', 'bool', true, 'Groja laukimo salėje ir finale.'],
+        ['music', 'Garsas', 'Kalėdinė muzika', 'bool', true, 'Pati groja laukimo salėje, per pertraukas ir finale. Įjungus vėl – pradeda groti iškart.'],
         ['volume', 'Garsas', 'Garsumas', 'number', 60, '0–100', [0, 100]],
 
         ['time_default', 'Eiga', 'Laikas klausimui (s)', 'number', 20, 'Jei klausimui nenurodytas atskiras.', [5, 300]],

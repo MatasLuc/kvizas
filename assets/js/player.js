@@ -117,6 +117,11 @@ function enter(code) {
   };
   beat = setInterval(() => { if (!document.hidden) api('beat', { code, ms: live?.lag }).catch(e => { if (e.status === 401) live?.refresh(); }); }, 8000);
 }
+/** „Kas greitesnis“: pirmas įvykdęs paspaudžia, vedėjas patvirtina. */
+function raceBtn() {
+  if (S.done) return h('p.ok-line', S.done === 1 ? '✋ Pirma vieta! Parodyk vedėjui.' : `✋ Tavo vieta: ${S.done}. Parodyk vedėjui.`);
+  return h('div', { style: 'margin-top:10px' }, btn('✋ Padariau!', async () => { const r = await api('done', { code: S.code }); S.done = r.place; navigator.vibrate?.(40); update(true); }, 'primary'));
+}
 /** Bonusas arba laimės rato pasirinkimas: parodoma vieną kartą, kai ratas ekrane sustoja. */
 let giftSeen = '';
 function giftNote(g) {
@@ -143,11 +148,11 @@ function update(force) {
   if (st === 'over' && stage === 'active') autoSubmit();
   // Kol žaidėjas renkasi, laikų ar kitų žmonių pokyčiai ekrano neliečia.
   const { starts_at, ends_at, duration, ...round } = S.round || {};
-  const s2 = JSON.stringify([st, S.phase, S.overlay, round, S.result, st === 'active' ? null : S.me, S.set, S.jokers, S.card, S.podium_step, S.pos, S.total, S.teams]);
+  const s2 = JSON.stringify([st, S.phase, S.overlay, round, S.result, st === 'active' ? null : S.me, S.set, S.jokers, S.card, S.podium_step, S.pos, S.total, S.teams, S.done]);
   if (!force && s2 === sig) return;
   sig = s2; stage = st; document.body.classList.add('game');
   const views = { lobby: lobbyView, wager: wagerView, paused: () => wait('⏸️', 'Žaidimas pristabdytas', 'Tuoj tęsime.'), countdown: countView, active: questionView, over: overView, reveal: revealView, board: boardView, podium: podiumView, awards: cardPhase, summary: cardPhase, finished: cardPhase };
-  show(S.overlay && h('div.card.notice', S.overlay.type === 'break' ? (S.overlay.icon || '☕') + ' ' : '📣 ', S.overlay.who && h('b', S.overlay.who, ': '), S.overlay.text, S.overlay.ends && !['timer', 'task'].includes(S.overlay.kind) && h('p.muted', 'Tęsime apie ', new Date(S.overlay.ends - Clock.offset).toLocaleTimeString('lt-LT', { hour: '2-digit', minute: '2-digit' }))), header(), views[st](), reactBar(st));
+  show(S.overlay && h('div.card.notice', S.overlay.type === 'break' ? (S.overlay.icon || '☕') + ' ' : '📣 ', S.overlay.who && h('b', S.overlay.who, ': '), S.overlay.text, S.overlay.ends && !['timer', 'task'].includes(S.overlay.kind) && h('p.muted', 'Tęsime apie ', new Date(S.overlay.ends - Clock.offset).toLocaleTimeString('lt-LT', { hour: '2-digit', minute: '2-digit' })), S.overlay.mode === 'race' && raceBtn()), header(), views[st](), reactBar(st));
   tickUi();
 }
 function header() {

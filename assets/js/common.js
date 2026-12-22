@@ -37,6 +37,8 @@ const signed = n => (n > 0 ? '+' : '') + num(n);
 const plural = (n, a, b, c) => { const x = Math.abs(n) % 100, y = x % 10; return (x > 10 && x < 20) || y === 0 ? c : y === 1 ? a : b; };
 const pts = n => num(n) + ' ' + plural(n, 'taškas', 'taškai', 'taškų');
 const media = f => BASE + 'uploads/' + encodeURIComponent(f);
+/** Tas pats failas per PHP – jei serveris jo neatiduoda tiesiogiai. */
+const media2 = f => BASE + 'api.php?a=media&f=' + encodeURIComponent(f);
 /** Nuotrauka, kuri nepavykus pati bandoma krauti iš naujo; kol nepavyksta, vietoj jos rodomas užrašas. */
 function pic(file, attrs = {}, src = media(file), ready) {
   let n = 0, note = null;
@@ -45,7 +47,7 @@ function pic(file, attrs = {}, src = media(file), ready) {
     onerror: e => {
       const i = e.target; i.hidden = true;
       if (!note && i.parentNode) i.after(note = h('p.sub.muted', '🖼️ Nuotrauka dar kraunama…'));
-      if (n++ < 12) setTimeout(() => { if (i.isConnected || n < 2) i.src = media(file) + '?r=' + Date.now(); }, Math.min(3000, 400 * n));
+      if (n++ < 12) setTimeout(() => { if (i.isConnected || n < 2) i.src = n % 2 ? media2(file) : media(file) + '?r=' + Date.now(); }, Math.min(3000, 400 * n));
       else if (note) note.textContent = '🖼️ Nuotraukos parodyti nepavyko';
     } });
 }

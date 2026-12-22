@@ -234,6 +234,7 @@ function ai_image(string $id): string {
     $r = ai_http($p['thumb']);
     $ext = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp', 'image/gif' => 'gif'][(new finfo(FILEINFO_MIME_TYPE))->buffer($r)] ?? fail('Tai ne nuotrauka.');
     if (@file_put_contents(ROOT . "/uploads/commons-$m[1].$ext", $r) === false) fail('Aplankas „uploads“ neleidžia rašyti.');
+    @chmod(ROOT . "/uploads/commons-$m[1].$ext", 0644);
     return "commons-$m[1].$ext";
 }
 function ai_http(string $url): string {

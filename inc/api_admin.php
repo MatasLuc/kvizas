@@ -87,6 +87,7 @@ function api_a_upload(array $in): array {
     $kind = isset($img[$mime]) ? 'image' : (isset($aud[$mime]) ? 'audio' : fail('Tinka JPG, PNG, WEBP, GIF nuotraukos ir MP3, M4A, WAV garsas.'));
     $name = date('ymd') . '-' . bin2hex(random_bytes(8)) . '.' . ($img[$mime] ?? $aud[$mime]);
     if (!@move_uploaded_file($f['tmp_name'], ROOT . "/uploads/$name")) fail('Nepavyko išsaugoti. Patikrink, ar aplankas „uploads“ leidžia rašyti.', 500);
+    @chmod(ROOT . "/uploads/$name", 0644); // kai kur įkeltą failą kitaip gali skaityti tik PHP
     return ['file' => $name, 'kind' => $kind];
 }
 function api_a_import(array $in): array { return import_csv(int_in($in, 'quiz_id'), is_string($in['csv'] ?? null) ? $in['csv'] : ''); }
@@ -239,7 +240,8 @@ function api_a_check(array $in): array {
             if (!$size) { $add('bad', "$label failo serveryje nėra. Įkelk iš naujo."); continue; }
             if ($k === 'image' && !@getimagesize($path)) $add('bad', 'Nuotraukos failas sugadintas. Įkelk iš naujo.');
             if ($size > ($k === 'image' ? 4 : 12) * 1048576) $add('warn', "$label failas didelis (" . round($size / 1048576) . ' MB), ekranas jį krausis ilgiau.');
-            $files[] = ['nr' => $nr, 'file' => $q[$k]];
+            if ((fileperms($path) & 0044) !== 0044) @chmod($path, 0644);
+            $files[] = ['nr' => $nr, 'file' => $q[$k], 'text' => $q['text'], 'q' => question_out($q)];
         }
         if (in_array($q['kind'], ['image', 'reveal'], true) && $q['image'] === '') $add('warn', 'Nuotraukos klausimas be nuotraukos.');
         if ($q['kind'] === 'song' && $q['audio'] === '') $add('warn', 'Dainos klausimas be garso.');

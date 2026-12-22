@@ -9,7 +9,8 @@ const song = new Audio(); song.preload = 'auto';
 const Pre = {
   got: new Map(), keep: [], list: [], bad: new Set(), size: 0, MAX: 400 * 1048576,
   TYPES: { jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif', mp3: 'audio/mpeg', m4a: 'audio/mp4', aac: 'audio/aac', wav: 'audio/wav' },
-  url(f) { return this.got.get(f) || media(f); },
+  php: new Set(), direct(f) { return this.php.has(f) ? media2(f) : media(f); },
+  url(f) { return this.got.get(f) || this.direct(f); },
   async run() {
     for (;;) {
       let wait = 10000;
@@ -26,13 +27,14 @@ const Pre = {
   async load({ file, kind }) {
     const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 120000);
     try {
-      const r = await fetch(media(file), { signal: ctl.signal });
+      let r = await fetch(media(file), { signal: ctl.signal }).catch(() => ({ ok: false }));
+      if (!r.ok) { r = await fetch(media2(file), { signal: ctl.signal }); this.php.add(file); }
       if (!r.ok) throw new Error(r.status);
       const data = await r.arrayBuffer(); if (!data.byteLength) throw new Error('tuščias');
       let url = '';
       // Labai didelių rinkinių neperkrauname į atmintį – likusius naršyklė ims iš serverio.
       if (this.size + data.byteLength <= this.MAX) { url = URL.createObjectURL(new Blob([data], { type: this.TYPES[file.split('.').pop()] || '' })); this.size += data.byteLength; }
-      if (kind === 'image') { const i = new Image(); i.src = url || media(file); await i.decode(); this.keep.push(i); }
+      if (kind === 'image') { const i = new Image(); i.src = url || this.direct(file); await i.decode(); this.keep.push(i); }
       this.got.set(file, url); this.bad.delete(file);
     } catch { this.bad.add(file); }
     finally { clearTimeout(t); this.ui(); }
@@ -49,7 +51,7 @@ const Pre = {
 };
 /* ---------- Dainos ---------- */
 let songFile = '', songState = '', songRun = 0;
-function songLoad(f, direct = false) { songFile = f; song.src = direct ? media(f) + '?r=' + Date.now() : Pre.url(f); song.load(); }
+function songLoad(f, direct = false) { songFile = f; song.src = direct ? Pre.direct(f) + (Pre.php.has(f) ? '&' : '?') + 'r=' + Date.now() : Pre.url(f); song.load(); }
 /** Nepavykus bando dar kelis kartus tiesiai iš serverio. restart – groti nuo pradžių. */
 async function songPlay(f, restart = false) {
   const run = ++songRun; songState = '';
@@ -95,7 +97,7 @@ function begin() {
   wake(); document.addEventListener('visibilitychange', () => { if (!document.hidden) wake(); });
   started = true;
   live = new Live(CODE, () => api('screen_state', { code: CODE, key: KEY }));
-  live.onstate = s => { S = s; Sound.apply(s.set); s.set.snow ? Snow.start() : Snow.stop(); update(); };
+  live.onstate = s => { if (S && !Sound.set.music && s.set.music) musicOn = true; if (!s.set.music) musicOn = false; S = s; Sound.apply(s.set); s.set.snow ? Snow.start() : Snow.stop(); update(); };
   live.onerror = e => { if (e.status === 401 || e.status === 404) location.reload(); else setTimeout(() => live.refresh(), 1000); };
   poll();
 }
@@ -156,6 +158,7 @@ function update() {
 }
 /** Garsai ir efektai pereinant į naują etapą */
 function enter(st, prev) {
+  musicOff = false; if (S.phase === 'question') musicOn = false;
   if (S.phase === 'question' || S.phase === 'wager') fxClear();
   if (st === 'lobby') Sound.music(); else if (/^(podium3|awards|summary|finished)$/.test(st)) { if (st !== 'podium3') Sound.music(); } else Sound.stop();
   if (st === 'active') {
@@ -248,6 +251,7 @@ function finishView() { return h('section.board', h('h1.title', 'Gražių Kalėd
 
 function liveUi() {
   if (!S) return;
+  doneUi();
   const c = document.getElementById('cnt'); if (c) c.textContent = S.phase === 'question' ? `${L.answered.length}/${Math.max(L.active, L.answered.length)}` : '';
   document.querySelectorAll('#who span').forEach(e => e.classList.toggle('in', L.answered.includes(+e.dataset.id)));
   const w = document.getElementById('wagered'); if (w) w.textContent = `Rizikuoja: ${L.wagered ?? S.wagered ?? 0}`;

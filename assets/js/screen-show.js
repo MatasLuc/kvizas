@@ -78,7 +78,7 @@ const EFFECTS = {
   bells: () => Sound.bells(), drumroll: () => Sound.drumroll(), applause: () => Sound.applause(), buzzer: () => Sound.buzzer(), tada: () => Sound.tada(), sad: () => Sound.sad(), crickets: () => Sound.crickets(),
   suspense: () => Sound.suspense(), magic: () => Sound.magic(), boing: () => Sound.boing(), whistle: () => Sound.whistle(), cuckoo: () => Sound.cuckoo(),
   song: () => { if (S.round?.audio && !S.paused_at && /^(active|over|reveal)$/.test(stage)) { Sound.stop(); songPlay(S.round.audio, true); } },
-  wheel, gift,
+  music: musicToggle, wheel, gift,
 };
 function effect(x) { if (S) EFFECTS[x.kind]?.(x); }
 
@@ -113,8 +113,8 @@ function overlay() {
   if (ovKind && !was) { fxClear(); if (ovKind === 'task') Sound.tada(); else Sound.bells(); }
   if (!x) return o.replaceChildren();
   o.className = x.type;
-  o.replaceChildren(...(ovKind ? [h('div.sheet', h('div.big', x.icon || '☕'), x.who && h('p.whoxl', x.who), h('h1', x.text), ovKind === 'move' && h('p.gold', { id: 'move' }), x.ends && h('div.clock', { id: 'clock' }), ovKind !== 'timer' && ovKind !== 'task' && h('p.sub', 'Kodas prisijungti: ', h('b', S.code)))] : [h('p', '📣 ', x.text)]));
-  overlayTick();
+  o.replaceChildren(...(ovKind ? [h('div.sheet', h('div.big', x.icon || '☕'), x.who && h('p.whoxl', x.who), h('h1', x.text), ovKind === 'move' && h('p.gold', { id: 'move' }), x.pts > 0 && h('p.gold', `🏆 ${x.mode === 'one' ? 'Įvykdžius' : 'Nugalėtojui'} +${pts(x.pts)}`), x.mode === 'race' && h('div.names', { id: 'done' }), x.ends && h('div.clock', { id: 'clock' }), ovKind !== 'timer' && ovKind !== 'task' && h('p.sub', 'Kodas prisijungti: ', h('b', S.code)))] : [h('p', '📣 ', x.text)]));
+  overlayTick(); doneUi();
 }
 function overlayTick() {
   if (!ovKind || !S) return;
@@ -129,10 +129,25 @@ function overlayTick() {
   ovLast = s;
 }
 setInterval(overlayTick, 200);
+/** musicOn – vedėjas paprašė groti dabar, musicOff – paprašė nutildyti (iki kito etapo). */
+let musicOn = false, musicOff = false;
+function musicToggle() {
+  if (Sound.playing) { musicOn = false; musicOff = true; Sound.stop(); } else { musicOn = true; musicOff = false; if (!song.paused) songStop(); breakMusic(); }
+}
 /** Per pertrauką groja muzika, o jai pasibaigus grįžta tai, kas priklauso etapui. */
 function breakMusic() {
   const calm = /^(rest|food|dance|gifts|air|move|charge)$/.test(ovKind);
+  if (musicOff) return Sound.stop();
   if (calm) Sound.music('break');
-  else if (Sound.playing === 'break' || (ovKind && Sound.playing)) Sound.stop();
+  else if (musicOn) Sound.music('on');
+  else if (Sound.playing === 'break' || Sound.playing === 'on' || (ovKind && Sound.playing)) Sound.stop();
   if (!ovKind && !Sound.playing && /^(lobby|awards|summary|finished)$/.test(stage)) Sound.music();
+}
+/** Kas jau paspaudė „Padariau!“ */
+let doneSig = '', doneN = 0;
+function doneUi() {
+  const e = document.getElementById('done'); if (!e) { doneSig = ''; doneN = 0; return; }
+  const l = L.done || [], k = JSON.stringify(l) + ovSig; if (k === doneSig) return; doneSig = k;
+  e.replaceChildren(...(l.length ? l.slice(0, 5).map((p, i) => h('span.guest', h('b', i + 1 + '.'), h('span', p.avatar), p.name)) : [h('span.sub', 'Padarei? Spausk telefone ✋')]));
+  if (l.length > doneN) { if (!doneN) Sound.tada(); else Sound.join(); } doneN = l.length;
 }

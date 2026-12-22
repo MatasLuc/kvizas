@@ -687,6 +687,7 @@ function player_state(array $g, array $p): array {
     $st['set'] = ['timer' => $set['phone_timer'], 'reactions' => $set['reactions'], 'change' => $set['allow_change'], 'jokers' => $set['jokers'], 'team_pick' => $set['teams'] && $set['team_pick'] && $g['phase'] === 'lobby'];
     $st['me'] = ['id' => $p['id'], 'name' => $p['name'], 'avatar' => $p['avatar'], 'team' => $p['team'], 'kicked' => (bool)$p['kicked'],
         'score' => $podiumHidden ? null : $p['score'], 'streak' => $p['streak'], 'rank' => $showRank && $p['rank_now'] && !($p['rank_now'] === 1 && $p['score'] <= 0) ? $p['rank_now'] : null, 'of' => (int)val('SELECT COUNT(*) FROM kal_participants WHERE game_id=? AND kicked=0', [$g['id']]), 'wager' => $p['wager']];
+    if (is_race($g)) $st['done'] = ((int)array_search($p['id'], array_column(race_done($g), 'id'), true) + 1) * (int)in_array($p['id'], array_column(race_done($g), 'id'), true);
     // Ką tik gautas bonusas arba laimės rato pasirinkimas; ratas ekrane pirma turi sustoti.
     $f = $g['fx'];
     if (in_array($p['id'], $f['ids'] ?? [], true) && $f['at'] > now_ms() - 20000) $st['gift'] = ['id' => $f['id'], 'at' => $f['at'] + ($f['kind'] === 'wheel' ? 4500 : 800), 'pts' => $f['pts'], 'title' => $f['title']];
@@ -788,6 +789,11 @@ function screen_state(array $g): array {
     if ($g['phase'] === 'summary') $st['summary'] = array_map(fn($r) => ['text' => $r['snap']['text'], 'type' => $r['snap']['type'], 'res' => round_result($r, $set['anonymous'])], opinion_rounds($g['id']));
     return $st;
 }
+/** „Kas greitesnis“ užduotis: paspaudimai „Padariau!“ saugomi tarp reakcijų su ženklu „done“. */
+function is_race(array $g): bool { return ($g['overlay']['kind'] ?? '') === 'task' && ($g['overlay']['mode'] ?? '') === 'race'; }
+function race_done(array $g): array {
+    return array_map(fn($x) => ['id' => $x['id'], 'name' => $x['name'], 'avatar' => $x['avatar'], 'ms' => $x['at'] - $g['overlay']['at']], rows("SELECT p.id, p.name, p.avatar, MIN(r.at_ms) at FROM kal_reactions r JOIN kal_participants p ON p.id=r.participant_id WHERE r.game_id=? AND r.emoji='done' AND r.at_ms>=? AND p.kicked=0 GROUP BY p.id, p.name, p.avatar ORDER BY at, MIN(r.id)", [$g['id'], $g['overlay']['at']]));
+}
 /** Greitai kintantys dalykai ekranui: skaitiklis, reakcijos, efektai. */
 function live_bits(array $g, int $after): array {
     $now = now_ms();
@@ -796,8 +802,9 @@ function live_bits(array $g, int $after): array {
         $out['answered'] = array_map('intval', array_column(rows('SELECT a.participant_id FROM kal_answers a JOIN kal_participants p ON p.id=a.participant_id WHERE a.round_id=? AND a.received_at<=? AND p.kicked=0', [$g['round_id'], $now]), 'participant_id'));
     }
     if ($g['phase'] === 'wager') $out['wagered'] = (int)val('SELECT COUNT(*) FROM kal_participants WHERE game_id=? AND kicked=0 AND wager>0', [$g['id']]);
+    if (is_race($g)) $out['done'] = race_done($g);
     $out['active'] = (int)val('SELECT COUNT(*) FROM kal_participants WHERE game_id=? AND kicked=0 AND (is_bot=1 OR last_seen>?)', [$g['id'], $now - ACTIVE_MS]);
     if ($after < 0) $out['last_reaction'] = (int)val('SELECT COALESCE(MAX(id),0) FROM kal_reactions WHERE game_id=?', [$g['id']]);
-    else $out['reactions'] = rows('SELECT r.id, r.emoji, p.name FROM kal_reactions r JOIN kal_participants p ON p.id=r.participant_id WHERE r.game_id=? AND r.id>? ORDER BY r.id LIMIT 40', [$g['id'], $after]);
+    else $out['reactions'] = rows('SELECT r.id, r.emoji, p.name FROM kal_reactions r JOIN kal_participants p ON p.id=r.participant_id WHERE r.game_id=? AND r.id>? AND r.emoji<>\'done\' ORDER BY r.id LIMIT 40', [$g['id'], $after]);
     return $out;
 }

@@ -166,6 +166,28 @@ function api_react(array $in): array {
     q('UPDATE kal_participants SET reactions=reactions+1 WHERE id=?', [$p['id']]);
     return ['ok' => true];
 }
+/** „Padariau!“ – kas pirmas įvykdė užduotį. */
+function api_done(array $in): array {
+    $g = game_by_code($in['code'] ?? '');
+    $p = my_part($g);
+    if (!is_race($g)) fail('Užduotis jau baigta.', 409);
+    if (!in_array($p['id'], array_column(race_done($g), 'id'), true)) insert('kal_reactions', ['game_id' => $g['id'], 'participant_id' => $p['id'], 'emoji' => 'done', 'at_ms' => now_ms()]);
+    return ['place' => (int)array_search($p['id'], array_column(race_done($g), 'id'), true) + 1];
+}
+/** Atsarginis kelias failams, kurių serveris neatiduoda tiesiogiai (pvz., dėl teisių). */
+function api_media(array $in): never {
+    $f = is_string($_GET['f'] ?? null) ? $_GET['f'] : '';
+    $types = ['jpg' => 'image/jpeg', 'png' => 'image/png', 'webp' => 'image/webp', 'gif' => 'image/gif', 'mp3' => 'audio/mpeg', 'm4a' => 'audio/mp4', 'aac' => 'audio/aac', 'wav' => 'audio/wav'];
+    $path = ROOT . "/uploads/$f";
+    if (!preg_match('/^[\w-]{1,90}\.([a-z0-9]{3})$/D', $f, $m) || !isset($types[$m[1]]) || !is_file($path) || !is_readable($path)) fail('Failo nėra.', 404);
+    header('Content-Type: ' . $types[$m[1]]);
+    header('Content-Length: ' . filesize($path));
+    header('X-Content-Type-Options: nosniff');
+    header('Cache-Control: private, max-age=86400');
+    while (ob_get_level()) ob_end_clean();
+    readfile($path);
+    exit;
+}
 /** Atsarginis kelias, jei hostingas neleidžia skaityti runtime/*.json. */
 function api_pulse(array $in): array { return pulse_data(game_by_code($_GET['c'] ?? '')); }
 function api_tick(array $in): array { tick(game_by_code($in['code'] ?? '')['id']); return ['ok' => true]; }

@@ -5,6 +5,8 @@ const Sound = {
   unlock() {
     if (!this.ctx) { this.ctx = new (window.AudioContext || window.webkitAudioContext)(); this.out = this.ctx.createGain(); this.out.connect(this.ctx.destination); }
     this.ctx.resume(); this.apply(this.set);
+    // Naršyklė garsą kartais pristabdo pati (pvz., persijungus televizoriui) – pažadiname.
+    if (!this.guard) { const up = () => { if (this.ctx.state !== 'running') this.ctx.resume().catch(() => {}); }; this.guard = setInterval(up, 2000); document.addEventListener('click', up); }
   },
   apply(s) { this.set = { ...this.set, ...s }; if (this.out) this.out.gain.value = this.set.volume / 100 * 0.7; if (!this.set.music) this.stop(); },
   tone(f, t = 0, len = 0.3, vol = 0.3, type = 'triangle', to = null, music = false) {
@@ -55,6 +57,7 @@ const Sound = {
   ],
   music(name = 'lobby') {
     if (this.playing === name || !this.ctx || !this.set.music) return;
+    if (this.ctx.state !== 'running') this.ctx.resume();
     this.stop(); this.playing = name;
     let k = Math.floor(Math.random() * this.songs.length);
     const play = () => {

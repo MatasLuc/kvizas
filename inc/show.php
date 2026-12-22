@@ -8,7 +8,7 @@ const SHOW_FX = [
     'confetti' => ['🎊 Konfeti', 'fx'], 'fireworks' => ['🎆 Fejerverkai', 'fx'], 'santa' => ['🛷 Senelis', 'fx'], 'snowstorm' => ['🌨 Pūga', 'fx'],
     'snowballs' => ['⛄ Sniego mūšis', 'fx'], 'gifts' => ['🎁 Dovanų lietus', 'fx'], 'mandarins' => ['🍊 Mandarinai', 'fx'], 'hearts' => ['❤️ Širdelės', 'fx'],
     'aurora' => ['🌌 Pašvaistė', 'fx'], 'disco' => ['🪩 Disko', 'fx'], 'cat' => ['🐈 Katė', 'fx'], 'photo' => ['📸 3, 2, 1, foto!', 'fx'],
-    'bells' => ['🔔 Varpeliai', 'snd'], 'drumroll' => ['🥁 Būgnai', 'snd'], 'applause' => ['👏 Plojimai', 'snd'], 'buzzer' => ['📯 Pypt!', 'snd'],
+    'music' => ['🎶 Muzika: groti / stabdyti', 'snd'], 'bells' => ['🔔 Varpeliai', 'snd'], 'drumroll' => ['🥁 Būgnai', 'snd'], 'applause' => ['👏 Plojimai', 'snd'], 'buzzer' => ['📯 Pypt!', 'snd'],
     'tada' => ['🎺 Ta-dam!', 'snd'], 'sad' => ['😢 Liūdnas trombonas', 'snd'], 'crickets' => ['🦗 Svirpliai', 'snd'], 'suspense' => ['😱 Įtampa', 'snd'],
     'magic' => ['✨ Stebuklas', 'snd'], 'boing' => ['🤪 Boing', 'snd'], 'whistle' => ['😗 Švilpukas', 'snd'], 'cuckoo' => ['🐦 Gegutė', 'snd'],
     'song' => ['', ''],
@@ -25,31 +25,44 @@ const SHOW_BREAKS = [
     'charge' => ['🔋', 'Pakraunam telefonus', 'Pakraukime telefonus ir save', 5],
     'tech' => ['🔧', 'Tuoj grįšime', 'Nykštukai kažką suka. Tuoj grįšime!', 0],
 ];
+/** kodas => [ženklas, pavadinimas, užduotys]. race – telefonuose atsiranda „Padariau!“ */
 const SHOW_TASKS = [
-    'Pasakykite kaimynui iš dešinės nuoširdų komplimentą',
-    'Visi kartu kuo garsiau: „Su šventom Kalėdom!“',
-    'Visi atsistokite ir apsisukite aplink savo kėdę',
-    'Kas ilgiausiai išbus nenusišypsojęs?',
-    'Parodykite geriausią savo Kalėdų Senelio juoką',
-    'Pasikeiskite vietomis su žmogumi priešais',
-    'Visi padarykite kalėdinę asmenukę su kaimynu',
-    'Prisiminkite geriausią vaikystės Kalėdų dovaną ir papasakokite kaimynui',
-    'Kas pirmas atneš mandariną?',
-    'Pavaizduokite elnią, kuris pavėlavo į darbą',
-    'Pavaizduokite katę, kuri pirmą kartą pamatė eglutę',
-    'Be žodžių parodykite savo mėgstamiausią Kūčių patiekalą',
-    'Pasakykite „šešios žąsys su šešiais žąsyčiais“ tris kartus iš eilės',
-    'Padainuokite vieną bet kurios kalėdinės dainos eilutę',
-    'Pagirkite šventės šeimininkus taip, kad jie nuraustų',
-    'Išvardykite penkis elnius arba penkis lietuviškus miestus per 10 sekundžių',
-    'Pasakykite tostą arbatos puodeliui',
-    'Parodykite, kaip atrodote, kai dovanų gaunate trečias kojines',
-    'Suplokite „Jingle Bells“ ritmą, o kiti tegul prisijungia',
-    'Palinkėkite visiems vieno dalyko kitiems metams',
+    'race' => ['⚡', 'Kas greitesnis', [
+        'Kas pirmas atneš mandariną?', 'Kas pirmas parodys ką nors raudono?', 'Kas pirmas suras ir parodys ką nors su snaige?', 'Kas pirmas nusiims vieną kojinę ir pamojuos ja?',
+        'Kas pirmas pastatys bokštą iš penkių daiktų nuo stalo?', 'Kas pirmas suras žmogų, gimusį tą patį mėnesį?', 'Kas pirmas iš servetėlės sulankstys eglutę?', 'Kas pirmas nuo eglutės parodys raudoną žaisliuką?',
+        'Kas pirmas parodys telefone nuotrauką su sniegu?', 'Kas pirmas suras rašiklį ir ant popieriaus nupieš besmegenį?', 'Kas pirmas nulups mandariną taip, kad žievė liktų viena?', 'Kas pirmas pasakys abėcėlę nuo A iki Ž be klaidų?',
+        'Kas pirmas suskaičiuos nuo 20 iki 1 atbulai?', 'Kas pirmas išvardys septynis Kūčių patiekalus?', 'Kas pirmas išvardys penkias kalėdines dainas?', 'Kas pirmas suras ką nors, kas kvepia Kalėdomis?',
+        'Kas pirmas telefone parodys seniausią savo nuotrauką?', 'Kas pirmas užsidės kepurę ir šaliką?', 'Kas pirmas suras tris žvaigždes šiame kambaryje?', 'Kas pirmas iš šakučių sudėlios žodį „KALĖDOS“ arba bent raidę K?',
+        'Kas pirmas surinks tris skirtingų spalvų saldainius ar daiktus?', 'Kas pirmas užriš gražų kaspiną ant bet kokio daikto?', 'Kas pirmas suras du vienodus daiktus?', 'Kas pirmas be klaidos pasakys „šešios žąsys su šešiais žąsyčiais“?',
+    ]],
+    'best' => ['🏅', 'Kas geriau', [
+        'Kas geriausiai nusijuoks kaip Kalėdų Senelis?', 'Kas geriausiai pavaizduos elnią, kuris pavėlavo į darbą?', 'Kas ilgiausiai išstovės ant vienos kojos?', 'Kas ilgiausiai išbus nenusišypsojęs?',
+        'Kas per minutę iš servetėlės padarys gražiausią snaigę?', 'Kas sugalvos juokingiausią pasiteisinimą, kodėl dovana be čekio?', 'Kas geriausiai pavaizduos katę, pirmą kartą pamačiusią eglutę?', 'Kas ilgiausiai trauks vieną natą?',
+        'Kas užsimerkęs gražiausiai nupieš eglutę?', 'Kas arčiausiai atspės, kiek žaisliukų kabo ant eglutės?', 'Kas įdomiausiai papasakos keisčiausią gautą dovaną?', 'Kas sugalvos geriausią vardą šios šventės eglutei?',
+        'Kas geriausiai pamėgdžios močiutę, siūlančią dar vieną porciją?', 'Kas užsimerkęs tiksliausiai pasakys, kada praėjo 30 sekundžių?', 'Kas surimuos geriausią dviejų eilučių eilėraštį apie silkę?', 'Kas ant galvos ilgiausiai išlaikys servetėlę?',
+    ]],
+    'duel' => ['⚔️', 'Dvikova', [
+        'Akmuo, popierius, žirklės iki dviejų pergalių', 'Žiūrėkite vienas kitam į akis. Kas pirmas nusijuoks, pralaimi', 'Pakaitomis sakykite Kūčių patiekalus. Kas užstrigs, pralaimi', 'Pakaitomis sakykite Lietuvos miestus. Kas užstrigs, pralaimi',
+        'Kas greičiau suvynios bet kokį daiktą į popierių ar servetėlę?', 'Kas geriau be žodžių parodys Kalėdų Senelį kamine? Sprendžia salė', 'Kas toliau nustums servetėlės kamuoliuką vienu pūstelėjimu?', 'Kas greičiau pasakys „geri vyrai geroj girioj gerą girą gėrė“ tris kartus?',
+        'Pakaitomis sakykite žodžius iš raidės K. Kas užstrigs, pralaimi', 'Kas ilgiau išstovės ant vienos kojos užsimerkęs?', 'Šokių dvikova: po 15 sekundžių. Sprendžia plojimai', 'Kas sugalvos geresnį komplimentą šeimininkams? Sprendžia plojimai',
+        'Pakaitomis sakykite, ką randame po eglute. Kas užstrigs, pralaimi', 'Kas greičiau sudės penkis daiktus nuo mažiausio iki didžiausio?',
+    ]],
+    'one' => ['🙋', 'Vienam žaidėjui', [
+        'Be žodžių parodyk savo mėgstamiausią Kūčių patiekalą. Kiti spėja', 'Padainuok vieną bet kurios kalėdinės dainos eilutę', 'Pasakyk nuoširdų komplimentą žmogui iš dešinės', 'Pagirk šventės šeimininkus taip, kad jie nuraustų',
+        'Parodyk, kaip atrodai, kai dovanų gauni trečias kojines', 'Papasakok geriausią savo vaikystės Kalėdų prisiminimą', 'Per 10 sekundžių pasakyk penkis lietuviškus miestus', 'Sudainuok „Tyli naktis“ kaip roko žvaigždė',
+        'Pranešk orų prognozę Šiaurės ašigaliui kaip per televiziją', 'Per 20 sekundžių parduok salei seną kojinę', 'Be žodžių parodyk filmą. Kiti spėja', 'Prisistatyk kaip naujas Kalėdų Senelio nykštukas: vardas ir pareigos',
+        'Pasakyk tostą arbatos puodeliui', 'Palinkėk visiems vieno dalyko kitiems metams', 'Papasakok pasaką apie ropę per 15 sekundžių', 'Pavaizduok, kaip neši per didelę eglutę pro duris',
+    ]],
+    'all' => ['🤝', 'Visi kartu', [
+        'Visi kuo garsiau: „Su šventom Kalėdom!“', 'Pasakykite kaimynui iš dešinės nuoširdų komplimentą', 'Visi atsistokite ir apsisukite aplink savo kėdę', 'Visi padarykite kalėdinę asmenukę su kaimynu',
+        'Pasikeiskite vietomis su žmogumi priešais', 'Visi suplokite „Jingle Bells“ ritmą', 'Padarykite bangą kaip stadione, tik tyliai kaip sniegas', 'Visi kartu pamojuokite Kalėdų Seneliui pro langą',
+        'Išsirikiuokite pagal gimimo mėnesį nekalbėdami', 'Prisiminkite geriausią vaikystės dovaną ir papasakokite kaimynui', 'Visi užsimerkite ir dešimt sekundžių klausykite tylos', 'Kartu suskaičiuokite iki dešimties: vienu metu gali kalbėti tik vienas',
+        'Visi parodykite savo linksmiausią kojinę', 'Visi kartu padainuokite vieno kalėdinio posmo pradžią',
+    ]],
 ];
 
 function show_catalog(): array {
-    return ['fx' => array_map(fn($k, $x) => [$k, ...$x], array_keys(SHOW_FX), SHOW_FX), 'breaks' => array_map(fn($k, $x) => [$k, ...$x], array_keys(SHOW_BREAKS), SHOW_BREAKS), 'tasks' => SHOW_TASKS];
+    return ['fx' => array_map(fn($k, $x) => [$k, ...$x], array_keys(SHOW_FX), SHOW_FX), 'breaks' => array_map(fn($k, $x) => [$k, ...$x], array_keys(SHOW_BREAKS), SHOW_BREAKS), 'tasks' => array_map(fn($k, $x) => [$k, ...$x], array_keys(SHOW_TASKS), SHOW_TASKS)];
 }
 function show_fx(array &$g, string $kind, array $more = []): void {
     $g['fx'] = ['id' => bin2hex(random_bytes(4)), 'kind' => $kind, 'at' => now_ms()] + $more;
@@ -110,6 +123,20 @@ function bonus_targets(array $g, ?array $r, string $who, int $team): array {
     }
     fail('Nežinomas bonusas.');
 }
+function bonus_give(array &$g, array $ids, int $pts, string $title, bool $names, string $fx): void {
+    q('UPDATE kal_participants SET bonus=bonus+? WHERE id IN (' . implode(',', array_map('intval', $ids)) . ')', [$pts]);
+    recompute_game($g['id']);
+    net_update($g['code'], function (array &$d) use ($ids, $pts, $title) { $d['gift'] = ['ids' => $ids, 'pts' => $pts, 'title' => $title]; });
+    show_fx($g, $fx, ['title' => $title, 'ids' => $ids, 'names' => $names, 'pts' => $pts]);
+}
+/** Atsitiktinė užduotis; tame pačiame žaidime nesikartoja, kol nepasibaigia visos. */
+function task_pick(array $g, string $mode): string {
+    $all = SHOW_TASKS[$mode][2];
+    $left = array_values(array_diff($all, net_read($g['code'])['tasks'] ?? [])) ?: $all;
+    $t = $left[array_rand($left)];
+    net_update($g['code'], function (array &$d) use ($t, $left, $all) { $d['tasks'] = array_values(array_unique([...(count($left) === count($all) ? array_diff($d['tasks'] ?? [], $all) : $d['tasks'] ?? []), $t])); });
+    return $t;
+}
 /** Veiksmai iš šou kortelės. Grąžina null, jei veiksmas ne iš čia. */
 function show_do(array &$g, ?array $r, string $act, mixed $v): ?bool {
     $a = is_array($v) ? $v : [];
@@ -118,6 +145,8 @@ function show_do(array &$g, ?array $r, string $act, mixed $v): ?bool {
         case 'fx':
             if (!is_string($v) || !isset(SHOW_FX[$v])) fail('Nežinomas efektas.');
             if ($v === 'photo' && $busy) fail('Palauk, kol baigsis klausimas.');
+            // Išjungus muziką nustatymuose, šis mygtukas ją vėl įjungia.
+            if ($v === 'music' && !$g['settings']['music']) { $g['settings']['music'] = true; return true; }
             show_fx($g, $v); return true;
         case 'break':
             if (!$a && is_break($g)) { break_end($g); return true; }
@@ -126,13 +155,23 @@ function show_do(array &$g, ?array $r, string $act, mixed $v): ?bool {
             break_start($g, $r, ['kind' => $k, 'icon' => $icon, 'text' => clean($a['text'] ?? '', 200) ?: $text, 'ends' => minutes_end($a['min'] ?? $min)]); return true;
         case 'task':
             if ($busy) fail('Palauk, kol baigsis klausimas.');
-            $text = clean($a['text'] ?? '', 200) ?: SHOW_TASKS[array_rand(SHOW_TASKS)];
-            $o = ['kind' => 'task', 'icon' => '🎯', 'text' => $text, 'ends' => minutes_end($a['min'] ?? 0)];
-            if (!empty($a['one'])) {
-                $ps = participants($g['id']); if (!$ps) fail('Žaidėjų dar nėra.');
-                $p = $ps[array_rand($ps)]; $o['who'] = $p['avatar'] . ' ' . $p['name'];
-            }
-            break_start($g, $r, $o); return true;
+            $mode = is_string($a['mode'] ?? null) && isset(SHOW_TASKS[$a['mode']]) ? $a['mode'] : 'race';
+            $need = ['one' => 1, 'duel' => 2][$mode] ?? 0;
+            $ps = participants($g['id']);
+            if (count($ps) < $need) fail($need > 1 ? 'Dvikovai reikia bent dviejų žaidėjų.' : 'Žaidėjų dar nėra.');
+            shuffle($ps); $ps = array_slice($ps, 0, $need);
+            $text = clean($a['text'] ?? '', 200) ?: task_pick($g, $mode);
+            $pts = is_numeric($a['pts'] ?? null) ? max(0, min(2000, (int)$a['pts'])) : 0;
+            break_start($g, $r, ['kind' => 'task', 'mode' => $mode, 'icon' => SHOW_TASKS[$mode][0], 'text' => $text, 'pts' => $pts, 'at' => now_ms(), 'ends' => minutes_end($a['min'] ?? 0)]
+                + ($ps ? ['ids' => array_column($ps, 'id'), 'who' => implode(' ⚔️ ', array_map(fn($p) => $p['avatar'] . ' ' . $p['name'], $ps))] : [])); return true;
+        case 'task_win':
+            // Vedėjas patvirtina, kas laimėjo; užduotis tuo ir baigiasi.
+            if (!is_break($g) || ($g['overlay']['kind'] ?? '') !== 'task') fail('Užduotis jau baigta.');
+            if (in_array($g['phase'], ['podium', 'awards', 'summary', 'finished'], true)) fail('Finale taškai nebedalinami.');
+            $ids = array_values(array_intersect(array_column(participants($g['id']), 'id'), array_map('intval', (array)($a['ids'] ?? []))));
+            if (!$ids) fail('Pažymėk bent vieną žaidėją.');
+            break_end($g);
+            bonus_give($g, $ids, max(10, min(2000, (int)(is_numeric($a['pts'] ?? null) ? $a['pts'] : 200))), count($ids) > 1 ? 'Užduoties nugalėtojai' : 'Užduoties nugalėtojas', true, 'gift'); return true;
         case 'timer':
             if ($busy) fail('Palauk, kol baigsis klausimas.');
             break_start($g, $r, ['kind' => 'timer', 'icon' => '⏱️', 'text' => clean($a['text'] ?? '', 200) ?: 'Laikas eina!', 'ends' => minutes_end(max(0.1, (float)(is_numeric($a['min'] ?? null) ? $a['min'] : 1)))]); return true;
@@ -152,10 +191,7 @@ function show_do(array &$g, ?array $r, string $act, mixed $v): ?bool {
             [$ids, $title, $names] = bonus_targets($g, $r, $who, is_numeric($a['team'] ?? null) ? (int)$a['team'] : -1);
             if (!$ids) fail('Šįkart nėra kam skirti šio bonuso.');
             break_end($g);
-            q('UPDATE kal_participants SET bonus=bonus+? WHERE id IN (' . implode(',', array_map('intval', $ids)) . ')', [$pts]);
-            recompute_game($g['id']);
-            net_update($g['code'], function (array &$d) use ($ids, $pts, $title) { $d['gift'] = ['ids' => $ids, 'pts' => $pts, 'title' => $title]; });
-            show_fx($g, $who === 'lucky' ? 'wheel' : 'gift', ['title' => $title, 'ids' => $ids, 'names' => $names, 'pts' => $pts]); return true;
+            bonus_give($g, $ids, $pts, $title, $names, $who === 'lucky' ? 'wheel' : 'gift'); return true;
         case 'gift_undo':
             $last = net_read($g['code'])['gift'] ?? null;
             if (!$last) fail('Nėra ko atšaukti.');

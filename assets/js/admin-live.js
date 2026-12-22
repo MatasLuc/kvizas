@@ -45,7 +45,7 @@ const LiveCtl = {
   draw() {
     const S = this.S, q = S.phase === 'question';
     this.part('main', [S.phase, S.v, S.answers, S.active, S.answered.length, S.wagered, S.screen?.song], () => this.main());
-    this.part('side', [S.overlay, S.next_mult, S.phase, S.paused_at, S.code, S.screen, S.gift, S.teams, S.round?.scored, S.round?.voided], () => this.side());
+    this.part('side', [S.overlay, S.next_mult, S.phase, S.paused_at, S.code, S.screen, S.gift, S.done, this.players0(), S.teams, S.round?.scored, S.round?.voided], () => this.side());
     this.part('players', [S.players, S.teams], () => this.players());
     this.part('queue', [S.queue, S.pos, q], () => this.queue());
     this.part('settings', S.settings, () => settingsForm(S.settings, (k, v) => this.do('settings', { [k]: v })));
@@ -107,11 +107,12 @@ const LiveCtl = {
     const later = inQ && h('small.muted', 'Bus galima, kai baigsis klausimas.');
     const mult = [1, 2, 3, 5];
     const box = h('div.card', h('h3', 'Šou'),
-      brk && h('div.brkbar', h('b', `${S.overlay.icon || '☕'} ${S.overlay.who ? S.overlay.who + ': ' : ''}${S.overlay.text}`), h('div.row', b('▶ Baigti ir tęsti', d('overlay_off'), 'gold'), b(S.overlay.ends ? '+1 min' : 'Įjungti 1 min', d('break_time')))),
+      brk && h('div.brkbar', h('b', `${S.overlay.icon || '☕'} ${S.overlay.who ? S.overlay.who + ': ' : ''}${S.overlay.text}`), S.overlay.kind === 'task' && this.taskBar(), h('div.row', b('▶ Baigti ir tęsti', d('overlay_off'), 'gold'), b(S.overlay.ends ? '+1 min' : 'Įjungti 1 min', d('break_time')))),
       h('form.row.nowrap', { onsubmit: act(async () => { const t = msg.value; msg.value = ''; msg.blur(); await this.do('message', t); }) }, msg, h('button.b', 'Siųsti')),
       h('div.row', ['Telefonus į rankas!', 'Nesufleruojam! 🤫', 'Paskubėkit! ⏰', 'Tuoj pradedam!'].map(t => b(t, d('message', t), 'sm')), S.overlay?.type === 'message' && b('Paslėpti žinutę', d('overlay_off'), 'gold sm')),
       group('fx', '🎇 Efektai', fx('fx')), group('snd', '🔊 Garsai', fx('snd')),
-      group('fun', '🎡 Ratas ir užduotys', later, h('div.row', b('🎡 Kam teks?', d('wheel'), '', { disabled: inQ }), b('🎯 Užduotis visiems', d('task', {}), '', { disabled: inQ }), b('🙋 Užduotis vienam', d('task', { one: true }), '', { disabled: inQ }), b('📋 Rinktis užduotį', () => this.taskPick(), '', { disabled: inQ })),
+      group('fun', '🎡 Ratas ir užduotys', later, h('div.row', b('🎡 Kam teks?', d('wheel'), '', { disabled: inQ }), C.tasks.map(([k, i, t]) => b(`${i} ${t}`, () => this.task(k), '', { disabled: inQ })), b('📋 Rinktis užduotį', () => this.taskPick(), '', { disabled: inQ })),
+        h('label.row', h('span', 'Prizas'), select(this.prize, [[0, 'Be prizo'], ...[50, 100, 200, 300, 500, 1000].map(n => [n, '+' + n])], { 'aria-label': 'Prizas už užduotį', onchange: e => { this.prize = +e.target.value; e.target.blur(); } })),
         h('div.row', h('span', '⏱ Laikmatis'), [[0.5, '30 s'], [1, '1 min'], [2, '2 min'], [5, '5 min']].map(([m, t]) => b(t, d('timer', { min: m }), 'sm', { disabled: inQ })))),
       group('gift', '🎁 Bonusai', this.gifts()),
       group('brk', '☕ Pertraukos', h('small.muted', 'Pertrauka sustabdo žaidimą, o baigus jis tęsiasi iš tos pačios vietos.'), h('div.row', C.breaks.map(([k, i, t, , m]) => b(`${i} ${t}${m ? ` · ${m} min` : ''}`, d('break', { kind: k }))), b('✏️ Sava', () => this.breakOwn()))),
@@ -127,10 +128,29 @@ const LiveCtl = {
       h('div.row', g('lucky', '🎡 Laimės ratas'), g('all', '🎁 Visiems'), g('last', '🌟 Atsiliekantiems'), g('streak', '🔥 Serijoms 3+'), g('fastest', '⚡ Greičiausiam', ans), g('right', '✅ Atspėjusiems', ans), g('wrong', '🤗 Neatspėjusiems', ans), S.teams?.map((t, i) => g('team', `👥 ${t}`, can, { team: i }))),
       S.gift && b(`↩ Atšaukti: ${S.gift.title} (+${S.gift.pts})`, async () => { if (await ask('Paskutinio bonuso taškai bus atimti.', 'Atšaukti bonusą')) await this.do('gift_undo'); }, 'ghost')];
   },
+  prize: 200,
+  players0() { return this.S.overlay?.kind === 'task' ? this.S.players.filter(p => !p.kicked).map(p => p.id) : 0; },
+  task(mode, more = {}) { return this.do('task', { mode, pts: mode === 'all' ? 0 : this.prize, ...more }); },
+  /** Vykstanti užduotis: kas pirmas paspaudė ir kam skirti taškus. */
+  taskBar() {
+    const S = this.S, o = S.overlay, val = o.pts || this.prize || 200, win = p => async () => { await this.do('task_win', { ids: [p.id], pts: val }); toast(`${p.name}: +${val}`); };
+    if (['podium', 'awards', 'summary', 'finished'].includes(S.phase)) return null;
+    const near = S.done?.length ? S.done.slice(0, 5) : (o.ids || []).map(i => S.players.find(p => p.id === i)).filter(Boolean);
+    return h('div.stackv', o.mode === 'race' && !S.done?.length && h('small.muted', 'Kai kas nors telefone paspaus „✋ Padariau!“, čia matysi eilę.'),
+      near.length > 0 && h('div.row', near.map((p, i) => b(`🏆 ${S.done?.length ? i + 1 + '. ' : ''}${p.avatar} ${p.name}${p.ms != null ? ` · ${secs(p.ms)}` : ''} · +${val}`, win(p), i ? '' : 'primary'))),
+      h('div.row', b('🏆 Rinktis nugalėtoją', () => this.taskWin(val)), b('🔁 Kita užduotis', () => this.task(o.mode || 'race'))));
+  },
+  taskWin(val) {
+    const ids = new Set(), l = this.S.players.filter(p => !p.kicked).sort((a, z) => a.name.localeCompare(z.name, 'lt')); let n = val;
+    const d = modal('Kas laimėjo?', field('Taškai kiekvienam', select(n, [...new Set([50, 100, 200, 300, 500, 1000, val])].sort((a, z) => a - z).map(x => [x, '+' + x]), { onchange: e => { n = +e.target.value; } })), h('div.stackv', l.map(p => check(`${p.avatar} ${p.name}`, false, v => { v ? ids.add(p.id) : ids.delete(p.id); }))),
+      b('Skirti taškus', async () => { if (!ids.size) return toast('Pažymėk bent vieną žaidėją', true); await this.do('task_win', { ids: [...ids], pts: n }); d.close(); toast('Taškai skirti'); }, 'primary'));
+  },
   taskPick() {
-    const own = input('', { placeholder: 'Sava užduotis…', maxlength: 200, 'aria-label': 'Sava užduotis' }); let one = false, min = 0;
-    const go = async text => { if (!text) return toast('Įrašyk užduotį', true); await this.do('task', { text, one, min }); d.close(); };
-    const d = modal('Užduotys', check('Tik vienam atsitiktiniam žaidėjui', false, v => { one = v; }), field('Laikas', select(0, [[0, 'Be laiko'], [0.5, '30 s'], [1, '1 min'], [2, '2 min']], { onchange: e => { min = +e.target.value; } })), h('form.row.nowrap', { onsubmit: act(() => go(own.value.trim())) }, own, h('button.b.primary', 'Rodyti')), h('div.stackv', A.show.tasks.map(t => b(t, () => go(t), 'long'))));
+    const own = input('', { placeholder: 'Sava užduotis…', maxlength: 200, 'aria-label': 'Sava užduotis' }), box = h('div.stackv'); let mode = 'race', min = 0;
+    const go = async text => { if (!text) return toast('Įrašyk užduotį', true); await this.task(mode, { text, min }); d.close(); };
+    const list = () => box.replaceChildren(...A.show.tasks.find(t => t[0] === mode)[3].map(t => b(t, () => go(t), 'long')));
+    const d = modal('Užduotys', field('Rūšis', select(mode, A.show.tasks.map(([k, i, t]) => [k, `${i} ${t}`]), { onchange: e => { mode = e.target.value; list(); } })), field('Laikas', select(0, [[0, 'Be laiko'], [0.5, '30 s'], [1, '1 min'], [2, '2 min']], { onchange: e => { min = +e.target.value; } })), h('form.row.nowrap', { onsubmit: act(() => go(own.value.trim())) }, own, h('button.b.primary', 'Rodyti')), box);
+    list();
   },
   breakOwn() {
     const text = input('', { placeholder: 'Pvz., Metas kūčiukams!', maxlength: 200 }); let kind = 'rest', min = 5;
@@ -163,7 +183,11 @@ async function checkup(what) {
     box.replaceChildren(h('p', '⏳ Tikrinami klausimai ir failai…'));
     const r = await api('a_check', what, 20000), rows = r.server.map(x => line(x.level, x.msg));
     // Ar failus tikrai atiduoda serveris, o ne tik jie yra aplanke.
-    const miss = (await pool(r.files.map(f => async () => { for (let i = 0; i < 2; i++) { try { if ((await fetch(media(f.file), { method: 'HEAD', cache: 'no-store' })).ok) return null; } catch { /* bandome dar */ } } return f; }), 4)).filter(Boolean);
+    // Pirma greitas klausimas (HEAD), tada tikras atsisiuntimas, galiausiai atsarginis kelias per PHP.
+    const get = async (u, method) => { const c = new AbortController(), t = setTimeout(() => c.abort(), 15000); try { const x = await fetch(u, { method, cache: 'no-store', signal: c.signal }); c.abort(); return x.status; } catch { return 0; } finally { clearTimeout(t); } };
+    const okay = s => s >= 200 && s < 300;
+    const seen = await pool(r.files.map(f => async () => { let s = await get(media(f.file), 'HEAD'); if (!okay(s)) s = await get(media(f.file), 'GET'); return okay(s) ? null : { ...f, s, php: okay(await get(media2(f.file), 'GET')) }; }), 4);
+    const miss = seen.filter(x => x && !x.php), slow = seen.filter(x => x?.php);
     if (r.probe) { let ok = false; try { ok = (await fetch(`${BASE}runtime/${r.probe}`, { cache: 'no-store' })).ok; } catch { /* nepasiekiama */ } if (!ok) rows.push(line('warn', 'Serveris neleidžia skaityti aplanko „runtime“. Žaidimas veiks, bet serveriui bus sunkiau.')); }
     if (!d.isConnected) return;
     box.replaceChildren(h('p', '⏳ Matuojamas serverio greitis…'));
@@ -173,7 +197,8 @@ async function checkup(what) {
     const one = (await pool(Array(6).fill(ping), 1)).sort((a, z) => a - z)[3], many = (await pool(Array(40).fill(ping), 20)).sort((a, z) => a - z)[37];
     const lv = fail || many > 3000 ? 'bad' : one > 500 || many > 1500 ? 'warn' : 'ok';
     rows.unshift(line(lv, h('b', { ok: 'Serveris greitas', warn: 'Serveris lėtokas', bad: 'Serveris nespėja' }[lv]), h('small', `Įprasta užklausa ${secs(one)}, kai atsako daug žmonių vienu metu – ${secs(many)}${fail ? `, nepavyko ${fail} iš 46` : ''}. Matuota per šio įrenginio internetą.`)));
-    rows.push(r.files.length === 0 ? line('ok', 'Nuotraukų ir garso failų nėra.') : miss.length ? line('bad', `Naršyklė negali atidaryti failų. Klausimai: ${[...new Set(miss.map(f => f.nr))].join(', ')}`) : line('ok', `Pasiekiami failai: ${r.files.length}`));
+    rows.push(r.files.length === 0 ? line('ok', 'Nuotraukų ir garso failų nėra.') : miss.length ? line('bad', `Neatsidaro failų: ${miss.length} iš ${r.files.length}`) : line('ok', `Pasiekiami failai: ${r.files.length}`, slow.length > 0 && h('small', `Klausimų ${[...new Set(slow.map(f => f.nr))].join(', ')} failus serveris tiesiogiai atmeta (kodas ${[...new Set(slow.map(f => f.s || 'nėra ryšio'))].join(', ')}), todėl jie bus rodomi atsarginiu keliu. Daryti nieko nereikia.`)));
+    for (const f of miss) rows.push(h('div.chk.bad', h('span', '❌'), h('div.qmain', h('b', `${f.nr}. ${f.text}`), h('small', `Failas neatsidaro (kodas ${f.s || 'nėra ryšio'}). Įkelk jį iš naujo.`)), b('Taisyti', () => editQ(f.q, run), 'sm')));
     rows.push(!r.total ? line('bad', 'Klausimų nėra.') : r.issues.length ? line(r.issues.some(x => x.level === 'bad') ? 'bad' : 'warn', `Klausimų: ${r.total}, pastabų: ${r.issues.length}`) : line('ok', `Klausimai tvarkingi: ${r.total}, su taškais ${r.scored}`));
     for (const x of r.issues) rows.push(h('div.chk', { class: x.level }, h('span', x.level === 'bad' ? '❌' : '⚠️'), h('div.qmain', h('b', `${x.nr}. ${x.text}`), h('small', x.msg)), x.q && b('Taisyti', () => editQ(x.q, run), 'sm')));
     if (d.isConnected) box.replaceChildren(...rows, b('Tikrinti dar kartą', run));
